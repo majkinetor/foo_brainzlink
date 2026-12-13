@@ -1,6 +1,6 @@
 # BrainzLink
 
-foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). Based on foo_listenbrainz2 by [marc2k3](https://github.com/marc2k3/).
+foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2), originally by marc2k3.
 
 ## Features
 
