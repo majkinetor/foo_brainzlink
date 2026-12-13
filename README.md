@@ -53,7 +53,7 @@ The `Playback` menu has three commands that send feedback about the playing trac
 - `ListenBrainz: Hate playing track`
 - `ListenBrainz: Remove love/hate of playing track`
 
-Hold `Shift` while choosing Love or Hate to remove the love or hate instead. This also works on a toolbar button: add the command to the toolbar (right-click the toolbar > `Customize...` > `Main menu` commands), then click to love and Shift+click to unlove.
+Love and Hate toggle: loving an already loved track (or a selection where all tracks are loved) removes the love, and the same goes for hate. This uses the locally known status, so sync first if you loved tracks elsewhere. Hold `Shift` while choosing Love or Hate to remove the love or hate instead. This also works on a toolbar button: add the command to the toolbar (right-click the toolbar > `Customize...` > `Main menu` commands), then click to love and Shift+click to unlove.
 
 Right-click tracks in a playlist or the library and use the `ListenBrainz` submenu to love, hate or remove love/hate of the **selected** tracks, sync, or play your loved tracks. In Preferences you can make the toolbar/`Playback` menu commands act on the selected tracks instead of the playing track.
 

@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <algorithm>
 #include <atomic>
 #include <set>
 #include <string>
@@ -188,6 +189,12 @@ namespace lbz
 					? "The track has no MUSICBRAINZ_TRACKID (recording MBID) tag, so it can't be sent to ListenBrainz."
 					: "None of the selected tracks has a MUSICBRAINZ_TRACKID (recording MBID) tag, so nothing was sent to ListenBrainz.");
 				return;
+			}
+
+			// Toggle: loving tracks that are all loved already removes the love (same for hate).
+			if (score != 0 && std::all_of(work.begin(), work.end(), [score](const auto& w) { return store.get(w.first.c_str()) == score; }))
+			{
+				score = 0;
 			}
 
 			std::string url = get_api_root() + "/feedback/recording-feedback";
@@ -415,8 +422,8 @@ namespace lbz
 		{
 			switch (index)
 			{
-			case cmd_love: out = "Love on ListenBrainz. Hold Shift to remove the love."; break;
-			case cmd_hate: out = "Hate on ListenBrainz. Hold Shift to remove the hate."; break;
+			case cmd_love: out = "Love on ListenBrainz; if already loved, remove the love. Shift always removes."; break;
+			case cmd_hate: out = "Hate on ListenBrainz; if already hated, remove the hate. Shift always removes."; break;
 			case cmd_remove: out = "Remove love/hate on ListenBrainz."; break;
 			case cmd_sync: out = "Download your loves/hates from ListenBrainz for the %lb_feedback% field."; break;
 			default: out = "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it."; break;
@@ -484,7 +491,7 @@ namespace lbz
 
 		bool get_item_description(unsigned index, pfc::string_base& out) override
 		{
-			static const char* d[] = { "Love the selected tracks on ListenBrainz.", "Hate the selected tracks on ListenBrainz.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it." };
+			static const char* d[] = { "Love the selected tracks on ListenBrainz, or remove the love if all are loved already.", "Hate the selected tracks on ListenBrainz, or remove the hate if all are hated already.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it." };
 			out = d[index];
 			return true;
 		}
