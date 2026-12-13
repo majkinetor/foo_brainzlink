@@ -1,8 +1,8 @@
 ## Unreleased
 - Renamed to "ListenBrainz 3"; the DLL is now `foo_lb3.dll` (remove the old ListenBrainz 2 component to avoid double submissions)
 - Love, hate or remove love/hate of the playing track on ListenBrainz from the `Playback` menu or a toolbar button (Shift+click removes); a popup explains when it could not be sent
-- Preferences: "Get token
-- Toolbar icons for love, hate and remove in the component's `icons` folder." link next to the user token
+- Preferences: "Get token" link next to the user token
+- Toolbar icons for love, hate and remove in the component's `icons` folder
 
 ## v1.5.0
 - Allow setting a custom ListenBrainz compatible server URL (like e.g. Maloja) (#18, @subjut)
