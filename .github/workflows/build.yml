@@ -77,7 +77,7 @@ jobs:
           [ "v$v" = "$VERSION" ] || { echo "Tag $VERSION does not match component_version $v"; exit 1; }
 
       - name: Release notes from changelog
-        run: awk -v h="## $VERSION" '$0==h{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | tr -d '' > notes.md
+        run: awk -v h="## $VERSION" '$0==h{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | tr -d '\r' > notes.md
 
       - uses: actions/download-artifact@v7
         with:
