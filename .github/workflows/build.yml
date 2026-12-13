@@ -41,11 +41,18 @@ jobs:
         copy foobar2000-sdk\pfc\pfc-license.txt "$LICENSE_DIR\pfc-license.txt"
         copy foobar2000-sdk\wtl\MS-PL.txt "$LICENSE_DIR\wtl-license.txt"
 
+    - name: Package fb2k-component
+      run: |
+        Copy-Item component pkgsrc -Recurse
+        if ('${{ matrix.configuration }}' -eq 'Release') { Get-ChildItem pkgsrc -Recurse -Filter *.pdb | Remove-Item }
+        Compress-Archive -Path pkgsrc/* -DestinationPath pkg.zip
+        Move-Item pkg.zip foo_lb3-${{ matrix.configuration }}.fb2k-component
+
     - name: Upload artifacts
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v6
       with:
-        name: foo_lb3-${{ matrix.configuration }}
-        path: component/
+        path: foo_lb3-${{ matrix.configuration }}.fb2k-component
+        archive: false
 
   release:
       runs-on: ubuntu-latest
@@ -61,16 +68,13 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: foo_lb3-Release
-          path: artifacts/${{ env.REPO }}/
+          name: foo_lb3-Release.fb2k-component
+          path: artifacts/
 
       - name: Generate fb2k component package
         run: |
           mkdir artifacts/release/
-          cd artifacts/${{ env.REPO }}/
-          rm *.pdb
-          rm x64/*.pdb
-          zip -r ../release/foo_lb3-$VERSION.fb2k-component *
+          mv artifacts/foo_lb3-Release.fb2k-component artifacts/release/foo_lb3-$VERSION.fb2k-component
 
       - name: Generate checksums
         run: |

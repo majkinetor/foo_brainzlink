@@ -28,7 +28,16 @@ namespace lbz
 		BEGIN_MSG_MAP_EX(lbz_preferences_page_instance)
 			MSG_WM_INITDIALOG(OnInitDialog)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_QUERY, OnChanged)
+			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
+			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_RETURN, OnLinkClick)
 		END_MSG_MAP()
+
+		LRESULT OnLinkClick(LPNMHDR hdr)
+		{
+			auto link = reinterpret_cast<PNMLINK>(hdr);
+			ShellExecuteW(nullptr, L"open", link->item.szUrl, nullptr, nullptr, SW_SHOWNORMAL);
+			return 0;
+		}
 
 		enum { IDD = IDD_PREFERENCES };
 

@@ -20,6 +20,7 @@ BEGIN
     AUTOCHECKBOX    "Enable submission", IDC_CHECK_ENABLED, 4, 4, 180, 10
     GROUPBOX        "ListenBrainz API", IDC_STATIC, 4, 18, 260, 58
     EDITTEXT        IDC_EDIT_USER_TOKEN, 50, 32, 205, 14, ES_AUTOHSCROLL | ES_PASSWORD
+    CONTROL         "<a href=""https://listenbrainz.org/settings/"">Get token</a>", IDC_LINK_TOKEN, "SysLink", WS_TABSTOP, 270, 35, 60, 10
     EDITTEXT        IDC_EDIT_API_URL, 50, 55, 205, 14, ES_AUTOHSCROLL
     AUTOCHECKBOX    "For multi-value ARTIST tags, send first value only", IDC_CHECK_ARTIST_FIRST, 7, 87, 180, 10
     AUTOCHECKBOX    "Submit Media Library tracks only", IDC_CHECK_LIBRARY, 7, 103, 180, 10
