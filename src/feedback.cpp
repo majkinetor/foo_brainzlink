@@ -1,4 +1,9 @@
 #include "stdafx.h"
+#include <atomic>
+#include <set>
+#include <string>
+#include <thread>
+#include <unordered_map>
 
 // Love / hate feedback, sent to the ListenBrainz recording-feedback endpoint:
 // score 1 = love, -1 = hate, 0 = remove.
@@ -100,7 +105,7 @@ namespace lbz
 
 		void popup(const std::string& msg, const char* title)
 		{
-			std::string t = PFC_string_formatter() << component_name << " - " << title;
+			std::string t = std::string(component_name) + " - " + title;
 			fb2k::inMainThread([msg, t]()
 				{
 					popup_message::g_show(msg.c_str(), t.c_str());
@@ -278,7 +283,9 @@ namespace lbz
 						const int count = 1000;
 						for (int offset = 0;; offset += count)
 						{
-							std::string url = PFC_string_formatter() << base.c_str() << "/feedback/user/" << pfc::urlEncode(user.c_str()) << "/get-feedback?count=" << count << "&offset=" << offset;
+							pfc::string8 enc;
+							pfc::urlEncode(enc, user.c_str());
+							std::string url = base + "/feedback/user/" + enc.get_ptr() + "/get-feedback?count=" + std::to_string(count) + "&offset=" + std::to_string(offset);
 							json r = json::parse(http("GET", url, token, nullptr), nullptr, false);
 							if (!r.is_object() || !r["feedback"].is_array())
 							{
