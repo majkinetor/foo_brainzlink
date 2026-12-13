@@ -12,7 +12,7 @@ This component was originally written by [marc2k3](https://github.com/marc2k3/).
 
 ## Download & Installation
 
-Download the component archive (`.fb2k-component`) from the [release page](https://github.com/phw/foo_listenbrainz2/releases). Follow the instructions [How to install a component](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component) in the Foobar2000 Wiki.
+Download the component archive (`.fb2k-component`) from the [release page](https://github.com/majkinetor/foo_listenbrainz3/releases). Follow the instructions [How to install a component](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component) in the Foobar2000 Wiki.
 
 
 ## What is ListenBrainz?
