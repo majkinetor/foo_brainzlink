@@ -392,15 +392,18 @@ namespace lbz
 								metadb_handle_list all;
 								library_manager::get()->get_all_items(all);
 								size_t lib_loved = 0, lib_hated = 0;
+								std::set<std::string> rec_loved, rec_hated;
 								for (size_t i = 0; i < all.get_count(); ++i)
 								{
 									const char* mbid = get_mbid(all[i]->get_info_ref()->info());
 									int sc = mbid ? store.get(mbid) : 0;
-									if (sc > 0) ++lib_loved; else if (sc < 0) ++lib_hated;
+									if (sc > 0) { ++lib_loved; rec_loved.insert(mbid); } else if (sc < 0) { ++lib_hated; rec_hated.insert(mbid); }
 								}
 								popup("Synced from ListenBrainz for " + user + ":\n\n"
 									+ std::to_string(loved) + " loved, " + std::to_string(hated) + " hated recording(s).\n"
-									+ "In the Media Library: " + std::to_string(lib_loved) + " loved, " + std::to_string(lib_hated) + " hated track(s).\n\n"
+									+ "In the Media Library: " + std::to_string(lib_loved) + " loved track(s) of " + std::to_string(rec_loved.size()) + " recording(s), "
+									+ std::to_string(lib_hated) + " hated track(s) of " + std::to_string(rec_hated.size()) + " recording(s).\n"
+									+ "Not in the Media Library: " + std::to_string(loved - rec_loved.size()) + " loved, " + std::to_string(hated - rec_hated.size()) + " hated recording(s).\n\n"
 									+ "Tracks are matched by their MUSICBRAINZ_TRACKID tag.", "sync done");
 							});
 					}
