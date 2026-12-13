@@ -87,8 +87,8 @@ jobs:
       - name: Generate fb2k component package
         run: |
           mkdir artifacts/release/
-          ls -R artifacts
-          mv "$(find artifacts -type f -not -path "*/release/*" | head -1)" artifacts/release/foo_brainzlink-$VERSION.fb2k-component
+          # download-artifact unpacks the package zip; pack it again
+          cd artifacts && zip -r release/foo_brainzlink-$VERSION.fb2k-component . -x 'release/*'
 
       - name: Generate checksums
         run: |
