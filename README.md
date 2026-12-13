@@ -23,8 +23,6 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 
 `File > Preferences > Tools > BrainzLink`
 
-![Preferences](preferences.png)
-
 - **User Token**: from your [ListenBrainz settings](https://listenbrainz.org/settings/) (the `Get token` link).
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
