@@ -57,6 +57,8 @@ jobs:
 
   release:
       runs-on: ubuntu-latest
+      permissions:
+        contents: write
       if: startsWith(github.ref, 'refs/tags/')
       needs:
         - build
@@ -67,7 +69,17 @@ jobs:
           echo "REPO=${GITHUB_REPOSITORY##*/}" >> $GITHUB_ENV
           echo "VERSION=${GITHUB_REF##*/}" >> $GITHUB_ENV
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v4
+
+      - name: Check tag matches component version
+        run: |
+          v=$(grep -oP 'component_version = "\K[^"]+' src/foo_listenbrainz2.h)
+          [ "v$v" = "$VERSION" ] || { echo "Tag $VERSION does not match component_version $v"; exit 1; }
+
+      - name: Release notes from changelog
+        run: awk -v h="## $VERSION" '$0==h{f=1;next} /^## /{if(f)exit} f' CHANGELOG.md | tr -d '' > notes.md
+
+      - uses: actions/download-artifact@v7
         with:
           name: foo_brainzlink-Release.fb2k-component
           path: artifacts/
@@ -83,8 +95,9 @@ jobs:
           sha256sum * > SHA256SUMS
 
       - name: Release
-        uses: softprops/action-gh-release@v1
+        uses: softprops/action-gh-release@v2
         with:
           files: artifacts/release/*
+          body_path: notes.md
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

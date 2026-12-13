@@ -1,4 +1,4 @@
-## Unreleased
+## v1.0.0
 - Renamed to "BrainzLink"; the DLL is now `foo_brainzlink.dll` (remove the old ListenBrainz 2 component to avoid double submissions)
 - Love, hate or remove love/hate of the playing track on ListenBrainz from the `Playback` menu or a toolbar button (Shift+click removes); a popup explains when it could not be sent
 - Preferences: "Get token" link next to the user token
