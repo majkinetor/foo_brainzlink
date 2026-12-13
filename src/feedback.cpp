@@ -1,12 +1,82 @@
 #include "stdafx.h"
 
-// Love / hate feedback for the playing track, sent to the ListenBrainz
-// recording-feedback endpoint: score 1 = love, -1 = hate, 0 = remove.
+// Love / hate feedback, sent to the ListenBrainz recording-feedback endpoint:
+// score 1 = love, -1 = hate, 0 = remove.
+// Feedback is also kept locally (per recording MBID) and exposed as the
+// %lb_feedback% title formatting field. It can be synced from ListenBrainz.
 namespace lbz
 {
 	namespace
 	{
-		std::string get_feedback_url()
+		static constexpr GUID context_group = { 0x5ad3e7c0, 0x18f4, 0x4b92, { 0xa7, 0x6d, 0xe1, 0x3c, 0x08, 0x5b, 0xf2, 0x9a } };
+
+		// ---- local store ----------------------------------------------------
+
+		class feedback_store : public cfg_var
+		{
+		public:
+			feedback_store(const GUID& guid) : cfg_var(guid) {}
+
+			int get(const char* mbid)
+			{
+				PFC_INSYNC_READ(m_lock);
+				auto it = m_map.find(mbid);
+				return it == m_map.end() ? 0 : it->second;
+			}
+
+			void set(const std::string& mbid, int score)
+			{
+				PFC_INSYNC_WRITE(m_lock);
+				if (score == 0) m_map.erase(mbid);
+				else m_map[mbid] = score;
+			}
+
+			void replace(std::unordered_map<std::string, int>&& map)
+			{
+				PFC_INSYNC_WRITE(m_lock);
+				m_map = std::move(map);
+			}
+
+		private:
+			void get_data_raw(stream_writer* stream, abort_callback& abort) override
+			{
+				json j = json::object();
+				{
+					PFC_INSYNC_READ(m_lock);
+					for (const auto& kv : m_map) j[kv.first] = kv.second;
+				}
+				stream->write_string(j.dump(), abort);
+			}
+
+			void set_data_raw(stream_reader* stream, t_size, abort_callback& abort) override
+			{
+				json j = json::parse(stream->read_string(abort).get_ptr(), nullptr, false);
+				if (!j.is_object()) return;
+				PFC_INSYNC_WRITE(m_lock);
+				m_map.clear();
+				for (auto it = j.begin(); it != j.end(); ++it)
+				{
+					if (it.value().is_number_integer()) m_map[it.key()] = it.value().get<int>();
+				}
+			}
+
+			std::unordered_map<std::string, int> m_map;
+			pfc::readWriteLock m_lock;
+		};
+
+		feedback_store store(guids::feedback_store);
+
+		// ---- helpers --------------------------------------------------------
+
+		const char* get_mbid(const file_info& info)
+		{
+			const char* mbid = info.meta_get("MUSICBRAINZ_TRACKID", 0);
+			if (!is_uuid(mbid)) mbid = info.meta_get("MUSICBRAINZ TRACK ID", 0);
+			return is_uuid(mbid) ? mbid : nullptr;
+		}
+
+		// API base, e.g. https://api.listenbrainz.org/1
+		std::string get_api_base()
 		{
 			std::string url = get_api_url();
 			static const std::string suffix = "/submit-listens";
@@ -15,7 +85,7 @@ namespace lbz
 				url.erase(url.size() - suffix.size());
 			}
 			while (!url.empty() && url.back() == '/') url.pop_back();
-			return url + "/feedback/recording-feedback";
+			return url;
 		}
 
 		const char* score_name(int score)
@@ -28,87 +98,293 @@ namespace lbz
 			}
 		}
 
+		void popup(const std::string& msg, const char* title)
+		{
+			std::string t = PFC_string_formatter() << component_name << " - " << title;
+			fb2k::inMainThread([msg, t]()
+				{
+					popup_message::g_show(msg.c_str(), t.c_str());
+				});
+		}
+
 		// Console line plus a popup, so a failure is noticed without watching the console.
 		void warn(const char* msg)
 		{
 			spam(msg);
-			std::string copy = msg;
-			fb2k::inMainThread([copy]()
-				{
-					popup_message::g_show(copy.c_str(), PFC_string_formatter() << component_name << " - love/hate not sent");
-				});
+			popup(msg, "love/hate not sent");
 		}
 
-		void send_feedback(int score)
+		// Read the whole response; throws on network errors.
+		std::string http(const char* method, const std::string& url, const std::string& token, const std::string* body)
 		{
-			metadb_handle_ptr handle;
-			if (!playback_control::get()->get_now_playing(handle))
+			pfc::string8_fast buffer;
+			http_request::ptr request = http_client::get()->create_request(method);
+			request->add_header("Authorization", PFC_string_formatter() << "Token " << token.c_str());
+			if (body)
 			{
-				warn("Nothing is playing.");
+				http_request_post_v2::ptr post;
+				request->cast(post);
+				post->set_post_data(body->c_str(), body->length(), "application/json");
+			}
+			auto response = request->run_ex(url.c_str(), fb2k::noAbort);
+			response->read_string_raw(buffer, fb2k::noAbort);
+			return buffer.get_ptr();
+		}
+
+		// Tell everything showing %lb_feedback% to redraw. Main thread only.
+		void refresh(const std::set<std::string>* only)
+		{
+			metadb_handle_list all, out;
+			library_manager::get()->get_all_items(all);
+			auto pm = playlist_manager::get();
+			for (size_t i = 0, n = pm->get_playlist_count(); i < n; ++i)
+			{
+				metadb_handle_list items;
+				pm->playlist_get_all_items(i, items);
+				all.add_items(items);
+			}
+			metadb_handle_ptr playing;
+			if (playback_control::get()->get_now_playing(playing)) all.add_item(playing);
+			all.sort_by_pointer_remove_duplicates();
+
+			if (only == nullptr)
+			{
+				out = all;
+			}
+			else
+			{
+				for (size_t i = 0; i < all.get_count(); ++i)
+				{
+					const char* mbid = get_mbid(all[i]->get_info_ref()->info());
+					if (mbid && only->count(mbid)) out.add_item(all[i]);
+				}
+			}
+			if (out.get_count()) metadb_io::get()->dispatch_refresh(out);
+		}
+
+		// ---- sending --------------------------------------------------------
+
+		void send_feedback(metadb_handle_list_cref items, int score)
+		{
+			if (!is_valid_token())
+			{
+				warn("Set a valid ListenBrainz token in the preferences first.");
+				return;
+			}
+			if (items.get_count() == 0)
+			{
+				warn("No track to love/hate: nothing is playing or selected.");
 				return;
 			}
 
-			const file_info_impl info = handle->get_info_ref()->info();
-			const char* mbid = info.meta_get("MUSICBRAINZ_TRACKID", 0);
-			if (!is_uuid(mbid)) mbid = info.meta_get("MUSICBRAINZ TRACK ID", 0);
-			if (!is_uuid(mbid))
+			std::vector<std::pair<std::string, std::string>> work; // mbid, label
+			std::set<std::string> seen;
+			size_t no_mbid = 0;
+			for (size_t i = 0; i < items.get_count(); ++i)
 			{
-				warn(PFC_string_formatter() << "The playing track has no MUSICBRAINZ_TRACKID (recording MBID) tag, so it can't be sent to ListenBrainz.");
+				const file_info& info = items[i]->get_info_ref()->info();
+				const char* mbid = get_mbid(info);
+				if (!mbid) { ++no_mbid; continue; }
+				if (!seen.insert(mbid).second) continue;
+				const char* title = info.meta_get("title", 0);
+				work.emplace_back(mbid, title ? title : mbid);
+			}
+
+			if (work.empty())
+			{
+				warn(items.get_count() == 1
+					? "The track has no MUSICBRAINZ_TRACKID (recording MBID) tag, so it can't be sent to ListenBrainz."
+					: "None of the selected tracks has a MUSICBRAINZ_TRACKID (recording MBID) tag, so nothing was sent to ListenBrainz.");
 				return;
 			}
 
-			const char* title = info.meta_get("title", 0);
-			std::string label = title ? title : mbid;
-
-			json j;
-			j["recording_mbid"] = mbid;
-			j["score"] = score;
-
-			std::string body = j.dump();
-			std::string url = get_feedback_url();
+			std::string url = get_api_base() + "/feedback/recording-feedback";
 			std::string token = prefs::str_user_token.get_ptr();
 
-			std::thread([body, url, token, score, label]()
+			std::thread([work, url, token, score, no_mbid]()
 				{
-					pfc::string8_fast buffer;
+					auto changed = std::make_shared<std::set<std::string>>();
+					std::string errors;
+					for (const auto& [mbid, label] : work)
+					{
+						std::string error;
+						try
+						{
+							json j;
+							j["recording_mbid"] = mbid;
+							j["score"] = score;
+							std::string body = j.dump();
+							json r = json::parse(http("POST", url, token, &body), nullptr, false);
+							if (r.is_object() && r["status"].is_string() && r["status"].get_ref<const std::string&>() == "ok")
+							{
+								store.set(mbid, score);
+								changed->insert(mbid);
+								spam(PFC_string_formatter() << score_name(score) << ": " << label.c_str());
+								continue;
+							}
+							error = r.is_object() && r["error"].is_string() ? r["error"].get<std::string>() : r.dump();
+						}
+						catch (const std::exception& e)
+						{
+							error = e.what();
+						}
+						spam(PFC_string_formatter() << "Not sent: " << label.c_str() << ": " << error.c_str());
+						errors += label + ": " + error + "\n";
+					}
+
+					if (!changed->empty())
+					{
+						fb2k::inMainThread([changed]() { refresh(changed.get()); });
+					}
+					if (!errors.empty() || no_mbid)
+					{
+						std::string msg;
+						if (!errors.empty()) msg += "ListenBrainz did not accept the love/hate for:\n" + errors;
+						if (no_mbid) msg += (msg.empty() ? "" : "\n") + std::to_string(no_mbid) + " track(s) skipped: no MUSICBRAINZ_TRACKID tag.";
+						popup(msg, "love/hate not sent");
+					}
+				}).detach();
+		}
+
+		// ---- sync -----------------------------------------------------------
+
+		std::atomic<bool> syncing{ false };
+
+		void sync_feedback(bool interactive)
+		{
+			if (!is_valid_token())
+			{
+				if (interactive) popup("Set a valid ListenBrainz token in the preferences first.", "sync failed");
+				return;
+			}
+			if (syncing.exchange(true)) return;
+
+			std::string base = get_api_base();
+			std::string token = prefs::str_user_token.get_ptr();
+
+			std::thread([base, token, interactive]()
+				{
+					std::string error;
 					try
 					{
-						http_request_post_v2::ptr request;
-						http_client::get()->create_request("POST")->cast(request);
-						request->add_header("Authorization", PFC_string_formatter() << "Token " << token.c_str());
-						request->set_post_data(body.c_str(), body.length(), "application/json");
-						auto response = request->run_ex(url.c_str(), fb2k::noAbort);
-						response->read_string_raw(buffer, fb2k::noAbort);
+						json v = json::parse(http("GET", base + "/validate-token", token, nullptr), nullptr, false);
+						if (!v.is_object() || !v["valid"].is_boolean() || !v["valid"].get<bool>() || !v["user_name"].is_string())
+						{
+							throw std::runtime_error("the token was not accepted");
+						}
+						std::string user = v["user_name"].get<std::string>();
 
-						json r = json::parse(buffer.get_ptr(), nullptr, false);
-						if (r.is_object() && r["status"].is_string() && r["status"].get_ref<const std::string&>() == "ok")
+						std::unordered_map<std::string, int> map;
+						const int count = 1000;
+						for (int offset = 0;; offset += count)
 						{
-							spam(PFC_string_formatter() << score_name(score) << ": " << label.c_str());
-							return;
+							std::string url = PFC_string_formatter() << base.c_str() << "/feedback/user/" << pfc::urlEncode(user.c_str()) << "/get-feedback?count=" << count << "&offset=" << offset;
+							json r = json::parse(http("GET", url, token, nullptr), nullptr, false);
+							if (!r.is_object() || !r["feedback"].is_array())
+							{
+								throw std::runtime_error(r.is_object() && r["error"].is_string() ? r["error"].get<std::string>() : "unexpected response");
+							}
+							for (const auto& f : r["feedback"])
+							{
+								if (f["recording_mbid"].is_string() && f["score"].is_number_integer() && f["score"].get<int>() != 0)
+								{
+									map[f["recording_mbid"].get<std::string>()] = f["score"].get<int>();
+								}
+							}
+							if (r["feedback"].size() < static_cast<size_t>(count)) break;
 						}
-						if (r.is_object() && r["error"].is_string())
-						{
-							buffer = r["error"].get_ref<const std::string&>().c_str();
-						}
+
+						size_t total = map.size();
+						store.replace(std::move(map));
+						spam(PFC_string_formatter() << "Synced " << total << " love/hate(s) from ListenBrainz for " << user.c_str());
+						fb2k::inMainThread([]() { refresh(nullptr); });
 					}
 					catch (const std::exception& e)
 					{
-						buffer = e.what();
+						error = e.what();
 					}
-					warn(PFC_string_formatter() << "ListenBrainz did not accept the love/hate: " << buffer);
+					syncing = false;
+					if (!error.empty())
+					{
+						spam(PFC_string_formatter() << "Love/hate sync failed: " << error.c_str());
+						if (interactive) popup("Could not sync loves/hates from ListenBrainz: " + error, "sync failed");
+					}
 				}).detach();
+		}
+
+		FB2K_ON_INIT_STAGE([]()
+			{
+				if (prefs::check_feedback_sync.get_value() && is_listenbrainz()) sync_feedback(false);
+			}, init_stages::after_ui_init);
+
+		// Fill the "ListenBrainz loved" playlist from the library and play it. Main thread only.
+		void play_loved()
+		{
+			metadb_handle_list all, loved;
+			library_manager::get()->get_all_items(all);
+			for (size_t i = 0; i < all.get_count(); ++i)
+			{
+				const char* mbid = get_mbid(all[i]->get_info_ref()->info());
+				if (mbid && store.get(mbid) > 0) loved.add_item(all[i]);
+			}
+			if (loved.get_count() == 0)
+			{
+				popup("No loved tracks found in the Media Library. Run Sync loves/hates first, and make sure the files have MUSICBRAINZ_TRACKID tags.", "loved tracks");
+				return;
+			}
+			auto pm = playlist_manager::get();
+			static const char* name = "ListenBrainz loved";
+			size_t idx = pm->find_playlist(name);
+			if (idx == SIZE_MAX) idx = pm->create_playlist(name, SIZE_MAX, SIZE_MAX);
+			pm->playlist_clear(idx);
+			pm->playlist_add_items(idx, loved, bit_array_false());
+			pm->set_active_playlist(idx);
+			pm->set_playing_playlist(idx);
+			playback_control::get()->start(playback_control::track_command_default);
 		}
 
 		bool shift_down()
 		{
 			return (GetKeyState(VK_SHIFT) & 0x8000) != 0;
 		}
+
+		int score_for(int index)
+		{
+			// index: 0 love, 1 hate, 2 remove; Shift on love/hate removes.
+			if (index == 2 || shift_down()) return 0;
+			return index == 0 ? 1 : -1;
+		}
 	}
+
+	// ---- %lb_feedback% --------------------------------------------------------
+
+	class lbz_feedback_field : public metadb_display_field_provider
+	{
+	public:
+		t_uint32 get_field_count() override { return 1; }
+		void get_field_name(t_uint32, pfc::string_base& out) override { out = "lb_feedback"; }
+
+		bool process_field(t_uint32, metadb_handle* handle, titleformat_text_out* out) override
+		{
+			metadb_info_container::ptr info;
+			if (!handle->get_info_ref(info)) return false;
+			const char* mbid = get_mbid(info->info());
+			if (!mbid) return false;
+			int score = store.get(mbid);
+			if (score == 0) return false;
+			out->write(titleformat_inputtypes::meta, score > 0 ? "1" : "-1", SIZE_MAX);
+			return true;
+		}
+	};
+
+	FB2K_SERVICE_FACTORY(lbz_feedback_field);
+
+	// ---- main menu (toolbar) --------------------------------------------------
 
 	class lbz_feedback_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_love, cmd_hate, cmd_remove, cmd_count };
+		enum { cmd_love, cmd_hate, cmd_remove, cmd_sync, cmd_play_loved, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
@@ -119,19 +395,25 @@ namespace lbz
 			case cmd_love: return guids::mainmenu_love;
 			case cmd_hate: return guids::mainmenu_hate;
 			case cmd_remove: return guids::mainmenu_remove_feedback;
+			case cmd_sync: return guids::mainmenu_sync_feedback;
+			case cmd_play_loved: return guids::mainmenu_play_loved;
 			default: uBugCheck();
 			}
 		}
 
 		GUID get_parent() override { return mainmenu_groups::playback; }
 
+		static const char* target() { return prefs::check_feedback_selection.get_value() ? "selected tracks" : "playing track"; }
+
 		void get_name(t_uint32 index, pfc::string_base& out) override
 		{
 			switch (index)
 			{
-			case cmd_love: out = "ListenBrainz: Love playing track"; break;
-			case cmd_hate: out = "ListenBrainz: Hate playing track"; break;
-			default: out = "ListenBrainz: Remove love/hate of playing track"; break;
+			case cmd_love: out = PFC_string_formatter() << "ListenBrainz: Love " << target(); break;
+			case cmd_hate: out = PFC_string_formatter() << "ListenBrainz: Hate " << target(); break;
+			case cmd_remove: out = PFC_string_formatter() << "ListenBrainz: Remove love/hate of " << target(); break;
+			case cmd_sync: out = "ListenBrainz: Sync loves/hates"; break;
+			default: out = "ListenBrainz: Play loved tracks"; break;
 			}
 		}
 
@@ -139,9 +421,11 @@ namespace lbz
 		{
 			switch (index)
 			{
-			case cmd_love: out = "Love the playing track on ListenBrainz. Hold Shift to remove the love."; break;
-			case cmd_hate: out = "Hate the playing track on ListenBrainz. Hold Shift to remove the hate."; break;
-			default: out = "Remove love/hate of the playing track on ListenBrainz."; break;
+			case cmd_love: out = "Love on ListenBrainz. Hold Shift to remove the love."; break;
+			case cmd_hate: out = "Hate on ListenBrainz. Hold Shift to remove the hate."; break;
+			case cmd_remove: out = "Remove love/hate on ListenBrainz."; break;
+			case cmd_sync: out = "Download your loves/hates from ListenBrainz for the %lb_feedback% field."; break;
+			default: out = "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it."; break;
 			}
 			return true;
 		}
@@ -150,23 +434,74 @@ namespace lbz
 		{
 			flags = 0;
 			get_name(index, out);
-			if (!is_valid_token() || !playback_control::get()->is_playing()) flags |= flag_disabled;
+			if (index != cmd_play_loved && !is_valid_token()) flags |= flag_disabled;
 			return true;
 		}
 
-		void execute(t_uint32 index, service_ptr_t<service_base> callback) override
+		void execute(t_uint32 index, service_ptr_t<service_base>) override
 		{
-			if (!is_valid_token())
+			if (index == cmd_sync)
 			{
-				warn("Set a valid ListenBrainz token in the preferences first.");
+				sync_feedback(true);
 				return;
 			}
-			int score = 0;
-			if (index == cmd_love) score = shift_down() ? 0 : 1;
-			else if (index == cmd_hate) score = shift_down() ? 0 : -1;
-			send_feedback(score);
+			if (index == cmd_play_loved)
+			{
+				play_loved();
+				return;
+			}
+			metadb_handle_list items;
+			if (prefs::check_feedback_selection.get_value())
+			{
+				ui_selection_manager::get()->get_selection(items);
+			}
+			else
+			{
+				metadb_handle_ptr handle;
+				if (playback_control::get()->get_now_playing(handle)) items.add_item(handle);
+			}
+			send_feedback(items, score_for(index));
 		}
 	};
 
 	FB2K_SERVICE_FACTORY(lbz_feedback_commands);
+
+	// ---- context menu (selection) ---------------------------------------------
+
+	FB2K_SERVICE_FACTORY_PARAMS(contextmenu_group_popup_impl, context_group, contextmenu_groups::root, "ListenBrainz", 0);
+
+	class lbz_feedback_context : public contextmenu_item_simple
+	{
+	public:
+		GUID get_parent() override { return context_group; }
+		unsigned get_num_items() override { return 5; }
+
+		void get_item_name(unsigned index, pfc::string_base& out) override
+		{
+			static const char* names[] = { "Love", "Hate", "Remove love/hate", "Sync loves/hates", "Play loved tracks" };
+			out = names[index];
+		}
+
+		GUID get_item_guid(unsigned index) override
+		{
+			static const GUID ids[] = { guids::context_love, guids::context_hate, guids::context_remove, guids::context_sync, guids::context_play_loved };
+			return ids[index];
+		}
+
+		bool get_item_description(unsigned index, pfc::string_base& out) override
+		{
+			static const char* d[] = { "Love the selected tracks on ListenBrainz.", "Hate the selected tracks on ListenBrainz.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it." };
+			out = d[index];
+			return true;
+		}
+
+		void context_command(unsigned index, metadb_handle_list_cref data, const GUID&) override
+		{
+			if (index == 3) sync_feedback(true);
+			else if (index == 4) play_loved();
+			else send_feedback(data, score_for(index));
+		}
+	};
+
+	FB2K_SERVICE_FACTORY(lbz_feedback_context);
 }

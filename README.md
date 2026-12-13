@@ -55,6 +55,20 @@ The `Playback` menu has three commands that send feedback about the playing trac
 
 Hold `Shift` while choosing Love or Hate to remove the love or hate instead. This also works on a toolbar button: add the command to the toolbar (right-click the toolbar > `Customize...` > `Main menu` commands), then click to love and Shift+click to unlove.
 
+Right-click tracks in a playlist or the library and use the `ListenBrainz` submenu to love, hate or remove love/hate of the **selected** tracks, sync, or play your loved tracks. In Preferences you can make the toolbar/`Playback` menu commands act on the selected tracks instead of the playing track.
+
+### Love status in playlists
+
+The component keeps your loves/hates locally and syncs them from ListenBrainz at startup (can be turned off in Preferences) or on demand with `ListenBrainz: Sync loves/hates`. They are available as the title formatting field `%lb_feedback%`: `1` = loved, `-1` = hated, empty otherwise. Add a playlist column with for example:
+
+    $ifequal(%lb_feedback%,1,♥,$ifequal(%lb_feedback%,-1,✗,))
+
+Tracks are matched by their `MUSICBRAINZ_TRACKID` (recording MBID) tag.
+
+### Play loved tracks
+
+`ListenBrainz: Play loved tracks` (Playback menu or the right-click submenu) puts all loved tracks from your Media Library into the playlist "ListenBrainz loved" and starts playing it.
+
 Icons for the buttons (`love`, `hate`, `remove`, as `.png` and `.ico`) are installed with the component in its `icons` folder (`%APPDATA%\foobar2000-v2\user-components-x64\foo_lb3\icons`, or the portable install's `profile\user-components...`). In `Customize Buttons...` select the button and use `Change Image...` to pick one. They are also in the repo's [icons](icons) folder.
 
 The track needs a `MUSICBRAINZ_TRACKID` (recording MBID) tag, and a valid token must be set. If it can't be sent (no tag, no token, server error) a popup says why; successes are logged to the `Console`.

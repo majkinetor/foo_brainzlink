@@ -12,3 +12,5 @@
 #define IDC_CHECK_CLIENT_DETAILS                1008
 #define IDC_EDIT_API_URL                        1009
 #define IDC_LINK_TOKEN                          1010
+#define IDC_CHECK_FEEDBACK_SELECTION            1011
+#define IDC_CHECK_FEEDBACK_SYNC                 1012

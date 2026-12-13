@@ -2,6 +2,10 @@
 - Renamed to "ListenBrainz 3"; the DLL is now `foo_lb3.dll` (remove the old ListenBrainz 2 component to avoid double submissions)
 - Love, hate or remove love/hate of the playing track on ListenBrainz from the `Playback` menu or a toolbar button (Shift+click removes); a popup explains when it could not be sent
 - Preferences: "Get token" link next to the user token
+- Right-click `ListenBrainz` submenu: love, hate or remove love/hate of the selected tracks, sync, play loved tracks
+- `%lb_feedback%` title formatting field (1 loved, -1 hated) for showing love status in playlists; loves/hates are synced from ListenBrainz at startup or on demand
+- `ListenBrainz: Play loved tracks` builds the "ListenBrainz loved" playlist from the Media Library and plays it
+- Preferences: toolbar/menu commands can act on the selected tracks instead of the playing track
 - Toolbar icons for love, hate and remove in the component's `icons` folder
 
 ## v1.5.0
