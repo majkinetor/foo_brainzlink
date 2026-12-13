@@ -398,14 +398,9 @@ namespace lbz
 									int sc = mbid ? store.get(mbid) : 0;
 									if (sc > 0) ++lib_loved; else if (sc < 0) ++lib_hated;
 								}
-								popup("Synced from ListenBrainz for " + user + ":
-
-"
-									+ std::to_string(loved) + " loved, " + std::to_string(hated) + " hated recording(s).
-"
-									+ "In the Media Library: " + std::to_string(lib_loved) + " loved, " + std::to_string(lib_hated) + " hated track(s).
-
-"
+								popup("Synced from ListenBrainz for " + user + ":\n\n"
+									+ std::to_string(loved) + " loved, " + std::to_string(hated) + " hated recording(s).\n"
+									+ "In the Media Library: " + std::to_string(lib_loved) + " loved, " + std::to_string(lib_hated) + " hated track(s).\n\n"
 									+ "Tracks are matched by their MUSICBRAINZ_TRACKID tag.", "sync done");
 							});
 					}
