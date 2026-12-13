@@ -54,7 +54,7 @@ For a toolbar button, add the command under `Customize...` > `Main menu`, then s
 
 With `Also save in file tag` on, every love/hate you send is also written to the files, in the tag named there (`LBLOVE` by default): `1` loved, `-1` hated, removed otherwise. `%lb_feedback%`, the toggle and Play loved tracks fall back to this tag for tracks the server knows nothing about, including tracks without an MBID. Tags are never uploaded.
 
-Sync never writes tags. To write all your loves/hates at once, sync, then run `Write love/hate tags`; it shows how many files will change and asks first.
+Sync never writes tags. To write all your loves/hates at once, sync, then run `Write love/hate tags`; it lists the files that will change, with the current and new tag value, and updates them on `Update File Tags`.
 
 ### Playlist column
 

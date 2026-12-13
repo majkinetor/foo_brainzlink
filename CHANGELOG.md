@@ -7,7 +7,7 @@
 - `ListenBrainz: Play loved tracks` builds the "ListenBrainz loved" playlist from the Media Library and plays it
 - Preferences: toolbar/menu commands can act on the selected tracks instead of the playing track
 - Preferences: "API URL" is now "API root URL" (e.g. `https://api.listenbrainz.org/1`); old values ending in `/submit-listens` still work
-- Optional love/hate file tag (`LBLOVE`), written on send or with `Write love/hate tags`
+- Optional love/hate file tag (`LBLOVE`), written on send or with `Write love/hate tags`, which lists the files to change (current and new value) before updating them
 - Love and hate toggle: repeating it on an already loved/hated track removes it
 - Preferences: tidier layout (Server, Submission and Love / hate groups)
 - Toolbar icons for love, hate and remove in the component's `icons` folder

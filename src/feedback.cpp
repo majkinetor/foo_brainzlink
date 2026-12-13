@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include "foobar2000/SDK/coreDarkMode.h"
 #include <algorithm>
 #include <atomic>
 #include <set>
@@ -424,6 +425,65 @@ namespace lbz
 			playback_control::get()->start(playback_control::track_command_default);
 		}
 
+		// Shows the files whose tag will change (current and new value), like ReplayGain's scan results.
+		class tag_update_dialog : public CDialogImpl<tag_update_dialog>
+		{
+		public:
+			enum { IDD = IDD_TAG_UPDATE };
+
+			tag_update_dialog(const metadb_handle_list& items, const std::string& tag) : m_items(items), m_tag(tag) {}
+
+			BEGIN_MSG_MAP_EX(tag_update_dialog)
+				MSG_WM_INITDIALOG(OnInitDialog)
+				COMMAND_ID_HANDLER_EX(IDOK, OnClose)
+				COMMAND_ID_HANDLER_EX(IDCANCEL, OnClose)
+			END_MSG_MAP()
+
+		private:
+			BOOL OnInitDialog(CWindow, LPARAM)
+			{
+				m_hooks.AddDialogWithControls(*this);
+				std::string summary = std::to_string(m_items.get_count()) + " Media Library file(s) will have the " + m_tag + " tag updated to match your ListenBrainz loves/hates.";
+				uSetDlgItemText(*this, IDC_TAG_SUMMARY, summary.c_str());
+
+				CListViewCtrl list(GetDlgItem(IDC_LIST_TAGS));
+				list.SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
+				CRect rc;
+				list.GetClientRect(&rc);
+				int w = rc.Width() - GetSystemMetrics(SM_CXVSCROLL);
+				list.InsertColumn(0, L"Name", LVCFMT_LEFT, w * 45 / 100);
+				list.InsertColumn(1, L"Artist", LVCFMT_LEFT, w * 31 / 100);
+				list.InsertColumn(2, L"Current", LVCFMT_LEFT, w * 12 / 100);
+				list.InsertColumn(3, L"New", LVCFMT_LEFT, w * 12 / 100);
+
+				for (size_t i = 0; i < m_items.get_count(); ++i)
+				{
+					const file_info& info = m_items[i]->get_info_ref()->info();
+					const char* title = info.meta_get("TITLE", 0);
+					pfc::string8 name = title ? pfc::string8(title) : pfc::string8(pfc::string_filename_ext(m_items[i]->get_path()));
+					const char* artist = info.meta_get("ARTIST", 0);
+					const char* cur = info.meta_get(m_tag.c_str(), 0);
+					int want = store.get(get_mbid(info));
+					const char* next = want > 0 ? "1" : want < 0 ? "-1" : "(removed)";
+					int row = list.InsertItem((int)i, pfc::stringcvt::string_wide_from_utf8(name));
+					list.SetItemText(row, 1, pfc::stringcvt::string_wide_from_utf8(artist ? artist : ""));
+					list.SetItemText(row, 2, pfc::stringcvt::string_wide_from_utf8(cur ? cur : ""));
+					list.SetItemText(row, 3, pfc::stringcvt::string_wide_from_utf8(next));
+				}
+				GetDlgItem(IDOK).SetFocus();
+				return FALSE;
+			}
+
+			void OnClose(UINT, int id, CWindow)
+			{
+				EndDialog(id);
+			}
+
+			metadb_handle_list m_items;
+			std::string m_tag;
+			fb2k::CCoreDarkModeHooks m_hooks;
+		};
+
 		// Write the synced loves/hates to the file tags of library tracks, after confirmation. Main thread only.
 		void write_all_tags()
 		{
@@ -444,8 +504,8 @@ namespace lbz
 				popup("All " + tag + " tags in the Media Library already match your loves/hates.", "write tags");
 				return;
 			}
-			std::string msg = "Update the " + tag + " tag in " + std::to_string(out.get_count()) + " Media Library file(s) to match your ListenBrainz loves/hates?";
-			if (uMessageBox(core_api::get_main_window(), msg.c_str(), component_name, MB_YESNO | MB_ICONQUESTION) == IDYES) write_tags(out);
+			tag_update_dialog dlg(out, tag);
+			if (dlg.DoModal(core_api::get_main_window()) == IDOK) write_tags(out);
 		}
 
 		bool shift_down()

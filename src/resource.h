@@ -16,3 +16,6 @@
 #define IDC_CHECK_FEEDBACK_SYNC                 1012
 #define IDC_CHECK_FEEDBACK_TAG                  1013
 #define IDC_EDIT_FEEDBACK_TAG                   1014
+#define IDD_TAG_UPDATE                          1015
+#define IDC_LIST_TAGS                           1016
+#define IDC_TAG_SUMMARY                         1017
