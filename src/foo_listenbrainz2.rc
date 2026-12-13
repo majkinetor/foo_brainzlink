@@ -20,21 +20,21 @@ BEGIN
     AUTOCHECKBOX    "Enable submission", IDC_CHECK_ENABLED, 4, 4, 180, 10
     GROUPBOX        "Server", IDC_STATIC, 4, 18, 324, 48
     LTEXT           "User token:", IDC_STATIC, 12, 32, 50, 8, SS_LEFT
-    EDITTEXT        IDC_EDIT_USER_TOKEN, 66, 30, 196, 14, ES_AUTOHSCROLL | ES_PASSWORD
+    EDITTEXT        IDC_EDIT_USER_TOKEN, 66, 30, 196, 12, ES_AUTOHSCROLL | ES_PASSWORD
     CONTROL         "<a href=""https://listenbrainz.org/settings/"">Get token</a>", IDC_LINK_TOKEN, "SysLink", WS_TABSTOP, 270, 33, 54, 10
     LTEXT           "API root URL:", IDC_STATIC, 12, 48, 50, 8, SS_LEFT
-    EDITTEXT        IDC_EDIT_API_URL, 66, 46, 196, 14, ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_API_URL, 66, 46, 196, 12, ES_AUTOHSCROLL
     GROUPBOX        "Submission", IDC_STATIC, 4, 74, 324, 74
     AUTOCHECKBOX    "For multi-value ARTIST tags, send first value only", IDC_CHECK_ARTIST_FIRST, 12, 86, 300, 10
     AUTOCHECKBOX    "Submit Media Library tracks only", IDC_CHECK_LIBRARY, 12, 100, 300, 10
     AUTOCHECKBOX    "Submit foobar2000 and component version details", IDC_CHECK_CLIENT_DETAILS, 12, 114, 300, 10
     AUTOCHECKBOX    "Skip tracks matching:", IDC_CHECK_SKIP, 12, 130, 90, 10
-    EDITTEXT        IDC_EDIT_QUERY, 104, 128, 216, 14, ES_AUTOHSCROLL
+    EDITTEXT        IDC_EDIT_QUERY, 104, 128, 216, 12, ES_AUTOHSCROLL
     GROUPBOX        "Love / hate", IDC_STATIC, 4, 156, 324, 60
     AUTOCHECKBOX    "Commands act on selected tracks, not the playing track", IDC_CHECK_FEEDBACK_SELECTION, 12, 168, 300, 10
     AUTOCHECKBOX    "Sync loves/hates from ListenBrainz at startup", IDC_CHECK_FEEDBACK_SYNC, 12, 182, 300, 10
     AUTOCHECKBOX    "Also save in file tag:", IDC_CHECK_FEEDBACK_TAG, 12, 198, 90, 10
-    EDITTEXT        IDC_EDIT_FEEDBACK_TAG, 104, 196, 70, 14, ES_AUTOHSCROLL | ES_UPPERCASE
+    EDITTEXT        IDC_EDIT_FEEDBACK_TAG, 104, 196, 70, 12, ES_AUTOHSCROLL | ES_UPPERCASE
 END
 
 
