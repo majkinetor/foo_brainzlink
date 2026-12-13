@@ -34,7 +34,7 @@ jobs:
       run: |
         $LICENSE_DIR="component/licenses"
         mkdir -Force "$LICENSE_DIR"
-        copy LICENSE.txt "$LICENSE_DIR\foo_listenbrainz2-license.txt"
+        copy LICENSE.txt "$LICENSE_DIR\foo_lb3-license.txt"
         copy foobar2000-sdk\sdk-license.txt "$LICENSE_DIR\foobar2000-sdk-license.txt"
         copy foobar2000-sdk\libPPUI\libPPUI-license.txt "$LICENSE_DIR\libPPUI-license.txt"
         copy foobar2000-sdk\nlohmann\LICENSE.MIT "$LICENSE_DIR\JSON-for-modern-C++-license.txt"
@@ -44,7 +44,7 @@ jobs:
     - name: Upload artifacts
       uses: actions/upload-artifact@v4
       with:
-        name: ${{ env.REPO }}-${{ matrix.configuration }}
+        name: foo_lb3-${{ matrix.configuration }}
         path: component/
 
   release:
@@ -61,7 +61,7 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: ${{ env.REPO }}-Release
+          name: foo_lb3-Release
           path: artifacts/${{ env.REPO }}/
 
       - name: Generate fb2k component package
@@ -70,7 +70,7 @@ jobs:
           cd artifacts/${{ env.REPO }}/
           rm *.pdb
           rm x64/*.pdb
-          zip -r ../release/${{ env.REPO }}-$VERSION.fb2k-component *
+          zip -r ../release/foo_lb3-$VERSION.fb2k-component *
 
       - name: Generate checksums
         run: |

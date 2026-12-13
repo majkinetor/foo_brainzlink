@@ -4,8 +4,8 @@ using std::regex;
 
 namespace lbz
 {
-	static constexpr const char* component_name = "ListenBrainz 2";
-	static constexpr const char* component_dll_name = "foo_listenbrainz2.dll";
+	static constexpr const char* component_name = "ListenBrainz 3";
+	static constexpr const char* component_dll_name = "foo_lb3.dll";
 	static constexpr const char* component_version = "1.5.0";
 	static constexpr const char* component_info = "Copyright (C) 2020 marc2003\nCopyright (C) 2022-2023 phw\n\nBuild: " __TIME__ ", " __DATE__;
 	static constexpr const char* help_url = "https://github.com/phw/foo_listenbrainz2";
@@ -14,6 +14,10 @@ namespace lbz
 	namespace guids
 	{
 		static constexpr GUID mainmenu_command = { 0x5fc6dbfb, 0xbf19, 0x474d, { 0x8d, 0xad, 0x97, 0x66, 0x10, 0x9e, 0x52, 0x7d } };
+
+		static constexpr GUID mainmenu_love = { 0x8a3e6c21, 0x5b4d, 0x4f1e, { 0x9c, 0x2a, 0x71, 0x0d, 0xe4, 0x3b, 0x96, 0x15 } };
+		static constexpr GUID mainmenu_hate = { 0x4d7f1b92, 0xc3a8, 0x4e65, { 0xb0, 0x1f, 0x2e, 0x8c, 0x57, 0xa9, 0x0d, 0x63 } };
+		static constexpr GUID mainmenu_remove_feedback = { 0xe215a9c4, 0x7f36, 0x4b8a, { 0x86, 0xd3, 0x0a, 0x4b, 0xf1, 0x92, 0x6e, 0xc8 } };
 
 		static constexpr GUID preferences_page = { 0x3c92ef3b, 0xd3d7, 0x43e0, { 0xa5, 0xe0, 0x7, 0xf8, 0x14, 0xa0, 0x55, 0xfb } };
 

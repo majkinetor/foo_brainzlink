@@ -1,3 +1,7 @@
+## Unreleased
+- Renamed to "ListenBrainz 3"; the DLL is now `foo_lb3.dll` (remove the old ListenBrainz 2 component to avoid double submissions)
+- Love, hate or remove love/hate of the playing track on ListenBrainz from the `Playback` menu or a toolbar button (Shift+click removes); a popup explains when it could not be sent
+
 ## v1.5.0
 - Allow setting a custom ListenBrainz compatible server URL (like e.g. Maloja) (#18, @subjut)
 

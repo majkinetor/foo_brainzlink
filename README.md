@@ -1,4 +1,4 @@
-# ListenBrainz 2
+# ListenBrainz 3
 
 A foobar2000 component to submit the music you listened to to [ListenBrainz](https://listenbrainz.org) or another ListenBrainz compatible scrobble server (for example [Maloja](https://github.com/krateng/maloja)).
 
@@ -32,7 +32,7 @@ In contrast to the above version foo_listenbrainz2 does not block the main threa
 ## Preferences
 
 Enter your [ListenBrainz token](https://listenbrainz.org/profile) and check the other options under
-`File > Preferences > Tools > ListenBrainz 2`.
+`File > Preferences > Tools > ListenBrainz 3`.
 
 ![Preferences](preferences.png)
 
@@ -43,6 +43,19 @@ If you use another ListenBrainz compatible server, also adjust the URL and use a
 Now just listen to your music and watch the `Console` for server responses and/or check your recent listens page.
 
 For convenience, submissions can be enabled/disabled via the main `Playback` menu. This option is only available after your token has been set. You can also configure a filter for tracks to never be submitted.
+
+
+## Love and hate
+
+The `Playback` menu has three commands that send feedback about the playing track to ListenBrainz:
+
+- `ListenBrainz: Love playing track`
+- `ListenBrainz: Hate playing track`
+- `ListenBrainz: Remove love/hate of playing track`
+
+Hold `Shift` while choosing Love or Hate to remove the love or hate instead. This also works on a toolbar button: add the command to the toolbar (right-click the toolbar > `Customize...` > `Main menu` commands), then click to love and Shift+click to unlove.
+
+The track needs a `MUSICBRAINZ_TRACKID` (recording MBID) tag, and a valid token must be set. If it can't be sent (no tag, no token, server error) a popup says why; successes are logged to the `Console`.
 
 
 ## Submissions
