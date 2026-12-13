@@ -28,7 +28,7 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
-- **Love / hate**: make the toolbar/menu commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
+- **Love / hate**: make the commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
 
 ## Love and hate
 
@@ -48,7 +48,7 @@ For a toolbar button, add the command under `Customize...` > `Main menu`, then s
 
 ### File tag
 
-With `Also save love/hate in file tag` on, every love/hate you send is also written to the files, in the tag named there (`LBLOVE` by default): `1` loved, `-1` hated, removed otherwise. `%lb_feedback%`, the toggle and Play loved tracks fall back to this tag for tracks the server knows nothing about, including tracks without an MBID. Tags are never uploaded.
+With `Also save in file tag` on, every love/hate you send is also written to the files, in the tag named there (`LBLOVE` by default): `1` loved, `-1` hated, removed otherwise. `%lb_feedback%`, the toggle and Play loved tracks fall back to this tag for tracks the server knows nothing about, including tracks without an MBID. Tags are never uploaded.
 
 Sync never writes tags. To write all your loves/hates at once, sync, then run `Write love/hate tags`; it shows how many files will change and asks first.
 
