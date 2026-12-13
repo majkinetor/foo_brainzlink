@@ -49,7 +49,7 @@ jobs:
         Move-Item pkg.zip foo_lb3-${{ matrix.configuration }}.fb2k-component
 
     - name: Upload artifacts
-      uses: actions/upload-artifact@v6
+      uses: actions/upload-artifact@v7
       with:
         path: foo_lb3-${{ matrix.configuration }}.fb2k-component
         archive: false
