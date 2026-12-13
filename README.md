@@ -6,7 +6,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 
 - **Listen submission** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
 - **Offline cache**: failed listens are stored and resubmitted later.
-- **Love / hate** the playing or selected tracks from the `Playback` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
+- **Love / hate** the playing or selected tracks from the `Playback > ListenBrainz` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
 - **Sync** your loves/hates from ListenBrainz at startup or on demand.
 - **`%lb_feedback%`** title formatting field to show love status in playlists.
 - **Love tag**: optionally keep loves/hates in a file tag (`LBLOVE`), so they survive without the server.
@@ -32,7 +32,7 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 
 ## Love and hate
 
-Commands, in the `Playback` menu and the right-click `ListenBrainz` submenu:
+Commands, in the `Playback > ListenBrainz` menu and the right-click `ListenBrainz` submenu:
 
 | Command              | Does                                                              |
 | -------------------- | ----------------------------------------------------------------- |

@@ -14,6 +14,7 @@ namespace lbz
 {
 	namespace
 	{
+		static constexpr GUID mainmenu_group = { 0x3c7be2a1, 0x5d09, 0x4f6e, { 0x8b, 0x14, 0xc2, 0x9a, 0x6f, 0x30, 0xe7, 0x58 } };
 		static constexpr GUID context_group = { 0x5ad3e7c0, 0x18f4, 0x4b92, { 0xa7, 0x6d, 0xe1, 0x3c, 0x08, 0x5b, 0xf2, 0x9a } };
 
 		// ---- local store ----------------------------------------------------
@@ -504,7 +505,7 @@ namespace lbz
 			}
 		}
 
-		GUID get_parent() override { return mainmenu_groups::playback; }
+		GUID get_parent() override { return mainmenu_group; }
 
 		static const char* target() { return prefs::check_feedback_selection.get_value() ? "selected tracks" : "playing track"; }
 
@@ -512,12 +513,12 @@ namespace lbz
 		{
 			switch (index)
 			{
-			case cmd_love: out = PFC_string_formatter() << "ListenBrainz: Love " << target(); break;
-			case cmd_hate: out = PFC_string_formatter() << "ListenBrainz: Hate " << target(); break;
-			case cmd_remove: out = PFC_string_formatter() << "ListenBrainz: Remove love/hate of " << target(); break;
-			case cmd_sync: out = "ListenBrainz: Sync loves/hates"; break;
-			case cmd_play_loved: out = "ListenBrainz: Play loved tracks"; break;
-			default: out = "ListenBrainz: Write love/hate tags"; break;
+			case cmd_love: out = PFC_string_formatter() << "Love " << target(); break;
+			case cmd_hate: out = PFC_string_formatter() << "Hate " << target(); break;
+			case cmd_remove: out = PFC_string_formatter() << "Remove love/hate of " << target(); break;
+			case cmd_sync: out = "Sync loves/hates"; break;
+			case cmd_play_loved: out = "Play loved tracks"; break;
+			default: out = "Write love/hate tags"; break;
 			}
 		}
 
@@ -575,6 +576,7 @@ namespace lbz
 		}
 	};
 
+	FB2K_SERVICE_FACTORY_PARAMS(mainmenu_group_popup_impl, mainmenu_group, mainmenu_groups::playback, mainmenu_commands::sort_priority_dontcare, "ListenBrainz");
 	FB2K_SERVICE_FACTORY(lbz_feedback_commands);
 
 	// ---- context menu (selection) ---------------------------------------------
