@@ -1,6 +1,6 @@
 # BrainzLink
 
-foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2), originally by marc2k3.
+foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). 
 
 ## Features
 
@@ -60,17 +60,14 @@ Show love status in a playlist column:
 
 ## Submission rules
 
-- The track is at least 5 seconds long and has `ARTIST` and `TITLE`.
-- You listened to half of it or 4 minutes, whichever comes first.
-- Submission was enabled at start and at submission time.
+- The track is at least 5 seconds long and has `ARTIST` and `TITLE`
+- You listened to half of it or 4 minutes, whichever comes first
+- Submission was enabled at start and at submission time
+- Streams and tracks of unknown length are not submitted
 
 Also sent when present: album artist, album, date, track/disc numbers and totals, ISRC, the MusicBrainz artist, track, album, release group, release track and work IDs, and the duration. Artist and work MBIDs send all values; `ARTIST` sends the first value unless set otherwise; other tags send the first value.
 
-## Limitations
+## Notes
 
-- Streams and tracks of unknown length are not submitted.
-- foobar2000 can't read recording IDs that MusicBrainz Picard writes to MP3s as `UFID`.
-
-## License
-
-MIT, see [LICENSE.txt](LICENSE.txt).
+- Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2)
+- License: [MIT](LICENSE.txt)
