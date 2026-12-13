@@ -36,9 +36,9 @@ Enter your [ListenBrainz token](https://listenbrainz.org/profile) and check the 
 
 ![Preferences](preferences.png)
 
-By default the component submits to the ListenBrainz server using the endpoint `https://api.listenbrainz.org/1/submit-listens`.
+By default the component submits to the ListenBrainz server using the API root URL `https://api.listenbrainz.org/1` (listens go to `/submit-listens`, love/hate to `/feedback/...`).
 
-If you use another ListenBrainz compatible server, also adjust the URL and use a token provided by your server. Make sure to append `/submit-listens` to the standard API URL of your server. Otherwise you will get `500` response errors. For [Maloja](https://github.com/krateng/maloja) servers the API URL is in the form of `https://{hostname}/apis/listenbrainz/1/submit-listens`.
+If you use another ListenBrainz compatible server, also adjust the API root URL and use a token provided by your server. For [Maloja](https://github.com/krateng/maloja) servers it is `https://{hostname}/apis/listenbrainz/1`. Older settings ending in `/submit-listens` keep working. Love/hate and sync work only with servers that implement the ListenBrainz feedback API.
 
 Now just listen to your music and watch the `Console` for server responses and/or check your recent listens page.
 

@@ -6,6 +6,7 @@
 - `%lb_feedback%` title formatting field (1 loved, -1 hated) for showing love status in playlists; loves/hates are synced from ListenBrainz at startup or on demand
 - `ListenBrainz: Play loved tracks` builds the "ListenBrainz loved" playlist from the Media Library and plays it
 - Preferences: toolbar/menu commands can act on the selected tracks instead of the playing track
+- Preferences: "API URL" is now "API root URL" (e.g. `https://api.listenbrainz.org/1`); old values ending in `/submit-listens` still work
 - Toolbar icons for love, hate and remove in the component's `icons` folder
 
 ## v1.5.0

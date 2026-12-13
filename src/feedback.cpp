@@ -80,20 +80,7 @@ namespace lbz
 			return is_uuid(mbid) ? mbid : nullptr;
 		}
 
-		// API base, e.g. https://api.listenbrainz.org/1
-		std::string get_api_base()
-		{
-			std::string url = get_api_url();
-			static const std::string suffix = "/submit-listens";
-			if (url.size() >= suffix.size() && url.compare(url.size() - suffix.size(), suffix.size(), suffix) == 0)
-			{
-				url.erase(url.size() - suffix.size());
-			}
-			while (!url.empty() && url.back() == '/') url.pop_back();
-			return url;
-		}
-
-		const char* score_name(int score)
+				const char* score_name(int score)
 		{
 			switch (score)
 			{
@@ -203,7 +190,7 @@ namespace lbz
 				return;
 			}
 
-			std::string url = get_api_base() + "/feedback/recording-feedback";
+			std::string url = get_api_root() + "/feedback/recording-feedback";
 			std::string token = prefs::str_user_token.get_ptr();
 
 			std::thread([work, url, token, score, no_mbid]()
@@ -264,7 +251,7 @@ namespace lbz
 			}
 			if (syncing.exchange(true)) return;
 
-			std::string base = get_api_base();
+			std::string base = get_api_root();
 			std::string token = prefs::str_user_token.get_ptr();
 
 			std::thread([base, token, interactive]()

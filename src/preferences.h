@@ -16,7 +16,7 @@ namespace lbz
 			static constexpr bool check_feedback_sync = true;
 
 			static constexpr const char* str_user_token = "";
-			static constexpr const char* str_api_url = "https://api.listenbrainz.org/1/submit-listens";
+			static constexpr const char* str_api_url = "https://api.listenbrainz.org/1";
 			static constexpr const char* str_query = "%genre% IS k-pop";
 
 			static constexpr const char* str_cache = "null";
@@ -40,29 +40,25 @@ namespace lbz
 		extern cfg_string str_cache;
 	}
 
-	static const char* get_api_url()
+	// API root URL, e.g. https://api.listenbrainz.org/1, without a trailing slash.
+	// Older settings stored the full .../submit-listens endpoint; that suffix is dropped.
+	static std::string get_api_root()
 	{
-		if (strlen(prefs::str_api_url.get_ptr()) == 0)
+		std::string url = prefs::str_api_url.get_ptr();
+		while (!url.empty() && (url.back() == '/' || url.back() == ' ')) url.pop_back();
+		static const std::string suffix = "/submit-listens";
+		if (url.size() >= suffix.size() && url.compare(url.size() - suffix.size(), suffix.size(), suffix) == 0)
 		{
-			return prefs::defaults::str_api_url;
+			url.erase(url.size() - suffix.size());
 		}
-		else
-		{
-			return prefs::str_api_url;
-		}
+		while (!url.empty() && url.back() == '/') url.pop_back();
+		return url.empty() ? std::string(prefs::defaults::str_api_url) : url;
 	}
 
-	// Returns true, if the API URL is the default ListenBrainz service.
+	// Returns true, if the API root URL is the default ListenBrainz service.
 	static bool is_listenbrainz()
 	{
-		const char* api_url = prefs::str_api_url.get_ptr();
-		if (strlen(api_url) == 0
-			|| strcmp(api_url, prefs::defaults::str_api_url) == 0)
-		{
-			return true;
-		}
-
-		return false;
+		return get_api_root() == prefs::defaults::str_api_url;
 	}
 
 	static bool is_valid_token()
