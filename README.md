@@ -1,4 +1,4 @@
-# ListenBrainz 3
+# BrainzLink
 
 A foobar2000 component to submit the music you listened to to [ListenBrainz](https://listenbrainz.org) or another ListenBrainz compatible scrobble server (for example [Maloja](https://github.com/krateng/maloja)).
 
@@ -12,7 +12,7 @@ This component was originally written by [marc2k3](https://github.com/marc2k3/).
 
 ## Download & Installation
 
-Download the component archive (`.fb2k-component`) from the [release page](https://github.com/majkinetor/foo_listenbrainz3/releases). Follow the instructions [How to install a component](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component) in the Foobar2000 Wiki.
+Download the component archive (`.fb2k-component`) from the [release page](https://github.com/majkinetor/foo_brainzlink/releases). Follow the instructions [How to install a component](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component) in the Foobar2000 Wiki.
 
 
 ## What is ListenBrainz?
@@ -32,7 +32,7 @@ In contrast to the above version foo_listenbrainz2 does not block the main threa
 ## Preferences
 
 Enter your [ListenBrainz token](https://listenbrainz.org/profile) and check the other options under
-`File > Preferences > Tools > ListenBrainz 3`.
+`File > Preferences > Tools > BrainzLink`.
 
 ![Preferences](preferences.png)
 
@@ -69,7 +69,7 @@ Tracks are matched by their `MUSICBRAINZ_TRACKID` (recording MBID) tag.
 
 `ListenBrainz: Play loved tracks` (Playback menu or the right-click submenu) puts all loved tracks from your Media Library into the playlist "ListenBrainz loved" and starts playing it.
 
-Icons for the buttons (`love`, `hate`, `remove`, as `.png` and `.ico`) are installed with the component in its `icons` folder (`%APPDATA%\foobar2000-v2\user-components-x64\foo_lb3\icons`, or the portable install's `profile\user-components...`). In `Customize Buttons...` select the button and use `Change Image...` to pick one. They are also in the repo's [icons](icons) folder.
+Icons for the buttons (`love`, `hate`, `remove`, as `.png` and `.ico`) are installed with the component in its `icons` folder (`%APPDATA%\foobar2000-v2\user-components-x64\foo_brainzlink\icons`, or the portable install's `profile\user-components...`). In `Customize Buttons...` select the button and use `Change Image...` to pick one. They are also in the repo's [icons](icons) folder.
 
 The track needs a `MUSICBRAINZ_TRACKID` (recording MBID) tag, and a valid token must be set. If it can't be sent (no tag, no token, server error) a popup says why; successes are logged to the `Console`.
 

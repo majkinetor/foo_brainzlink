@@ -35,7 +35,7 @@ jobs:
         $LICENSE_DIR="component/licenses"
         mkdir -Force "$LICENSE_DIR"
         Copy-Item icons component/icons -Recurse
-        copy LICENSE.txt "$LICENSE_DIR\foo_lb3-license.txt"
+        copy LICENSE.txt "$LICENSE_DIR\foo_brainzlink-license.txt"
         copy foobar2000-sdk\sdk-license.txt "$LICENSE_DIR\foobar2000-sdk-license.txt"
         copy foobar2000-sdk\libPPUI\libPPUI-license.txt "$LICENSE_DIR\libPPUI-license.txt"
         copy foobar2000-sdk\nlohmann\LICENSE.MIT "$LICENSE_DIR\JSON-for-modern-C++-license.txt"
@@ -47,12 +47,12 @@ jobs:
         Copy-Item component pkgsrc -Recurse
         if ('${{ matrix.configuration }}' -eq 'Release') { Get-ChildItem pkgsrc -Recurse -Filter *.pdb | Remove-Item }
         Compress-Archive -Path pkgsrc/* -DestinationPath pkg.zip
-        Move-Item pkg.zip foo_lb3-${{ matrix.configuration }}.fb2k-component
+        Move-Item pkg.zip foo_brainzlink-${{ matrix.configuration }}.fb2k-component
 
     - name: Upload artifacts
       uses: actions/upload-artifact@v7
       with:
-        path: foo_lb3-${{ matrix.configuration }}.fb2k-component
+        path: foo_brainzlink-${{ matrix.configuration }}.fb2k-component
         archive: false
 
   release:
@@ -69,13 +69,13 @@ jobs:
 
       - uses: actions/download-artifact@v4
         with:
-          name: foo_lb3-Release.fb2k-component
+          name: foo_brainzlink-Release.fb2k-component
           path: artifacts/
 
       - name: Generate fb2k component package
         run: |
           mkdir artifacts/release/
-          mv artifacts/foo_lb3-Release.fb2k-component artifacts/release/foo_lb3-$VERSION.fb2k-component
+          mv artifacts/foo_brainzlink-Release.fb2k-component artifacts/release/foo_brainzlink-$VERSION.fb2k-component
 
       - name: Generate checksums
         run: |
