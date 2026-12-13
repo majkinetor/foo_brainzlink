@@ -34,6 +34,7 @@ jobs:
       run: |
         $LICENSE_DIR="component/licenses"
         mkdir -Force "$LICENSE_DIR"
+        Copy-Item icons component/icons -Recurse
         copy LICENSE.txt "$LICENSE_DIR\foo_lb3-license.txt"
         copy foobar2000-sdk\sdk-license.txt "$LICENSE_DIR\foobar2000-sdk-license.txt"
         copy foobar2000-sdk\libPPUI\libPPUI-license.txt "$LICENSE_DIR\libPPUI-license.txt"

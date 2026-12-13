@@ -55,6 +55,8 @@ The `Playback` menu has three commands that send feedback about the playing trac
 
 Hold `Shift` while choosing Love or Hate to remove the love or hate instead. This also works on a toolbar button: add the command to the toolbar (right-click the toolbar > `Customize...` > `Main menu` commands), then click to love and Shift+click to unlove.
 
+Icons for the buttons (`love`, `hate`, `remove`, as `.png` and `.ico`) are installed with the component in its `icons` folder (`%APPDATA%oobar2000-v2user-components-x64oo_lb3icons`, or the portable install's `profileuser-components...`). In `Customize Buttons...` select the button and use `Change Image...` to pick one. They are also in the repo's [icons](icons) folder.
+
 The track needs a `MUSICBRAINZ_TRACKID` (recording MBID) tag, and a valid token must be set. If it can't be sent (no tag, no token, server error) a popup says why; successes are logged to the `Console`.
 
 
