@@ -54,8 +54,6 @@ namespace lbz
 			if (!is_uuid(mbid))
 			{
 				warn(PFC_string_formatter() << "The playing track has no MUSICBRAINZ_TRACKID (recording MBID) tag, so it can't be sent to ListenBrainz.");
-
-" << info.meta_get("title", 0 ) );
 				return;
 			}
 

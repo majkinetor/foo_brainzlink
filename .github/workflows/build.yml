@@ -25,10 +25,10 @@ jobs:
         echo "REPO=$repo" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
     - name: Build Win32
-      run: msbuild /m '/p:Platform=Win32;Configuration=${{ matrix.configuration }}' src\${{ env.REPO }}.sln
+      run: msbuild /m '/p:Platform=Win32;Configuration=${{ matrix.configuration }}' src\foo_listenbrainz2.sln
 
     - name: Build x64
-      run: msbuild /m '/p:Platform=x64;Configuration=${{ matrix.configuration }}' src\${{ env.REPO }}.sln
+      run: msbuild /m '/p:Platform=x64;Configuration=${{ matrix.configuration }}' src\foo_listenbrainz2.sln
 
     - name: Copy licenses
       run: |
