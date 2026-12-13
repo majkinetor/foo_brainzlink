@@ -22,7 +22,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 
 Windows 7 and [foobar2000](https://foobar2000.org) v1.5 or later, 32 or 64 bit.
 
-Download the `.fb2k-component` from the [releases](https://github.com/majkinetor/foo_brainzlink/releases) and [install it](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component). Remove the older ListenBrainz 2 component to avoid double submissions.
+Download the `.fb2k-component` from the [releases](https://github.com/majkinetor/foo_brainzlink/releases) and [install it](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component). Remove other ListenBrainz components if you have them to avoid double submissions.
 
 ## Preferences
 
