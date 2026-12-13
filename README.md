@@ -9,6 +9,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 - **Love / hate** the playing or selected tracks from the `Playback` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
 - **Sync** your loves/hates from ListenBrainz at startup or on demand.
 - **`%lb_feedback%`** title formatting field to show love status in playlists.
+- **Love tag**: optionally keep loves/hates in a file tag (`LBLOVE`), so they survive without the server.
 - **Play loved tracks**: builds a "ListenBrainz loved" playlist from your Media Library and plays it.
 - **Skip filter**: a query for tracks never to submit.
 - **Custom server** support via the API root URL.
@@ -27,22 +28,31 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
-- **Love / hate**: make the toolbar/menu commands act on the selection instead of the playing track, and sync at startup.
+- **Love / hate**: make the toolbar/menu commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
 
 ## Love and hate
 
 Commands, in the `Playback` menu and the right-click `ListenBrainz` submenu:
 
-| Command           | Does                                                            |
-| ----------------- | --------------------------------------------------------------- |
-| Love / Hate       | Sends love or hate; on an already loved/hated track removes it  |
-| Remove love/hate  | Clears the feedback                                             |
-| Sync loves/hates  | Downloads your loves/hates from ListenBrainz                    |
-| Play loved tracks | Fills and plays the "ListenBrainz loved" playlist               |
+| Command              | Does                                                              |
+| -------------------- | ----------------------------------------------------------------- |
+| Love / Hate          | Sends love or hate; on an already loved/hated track removes it    |
+| Remove love/hate     | Clears the feedback                                               |
+| Sync loves/hates     | Downloads your loves/hates from ListenBrainz                      |
+| Play loved tracks    | Fills and plays the "ListenBrainz loved" playlist                 |
+| Write love/hate tags | Writes synced loves/hates to the file tag of Media Library tracks |
 
 Tracks need a `MUSICBRAINZ_TRACKID` tag. Errors are shown in a popup; successes go to the `Console`.
 
 For a toolbar button, add the command under `Customize...` > `Main menu`, then set its image from the component's `icons` folder (`love`, `hate`, `remove`), also in this repo's [icons](icons).
+
+### File tag
+
+With `Also save love/hate in file tag` on, every love/hate you send is also written to the files, in the tag named there (`LBLOVE` by default): `1` loved, `-1` hated, removed otherwise. `%lb_feedback%`, the toggle and Play loved tracks fall back to this tag for tracks the server knows nothing about, including tracks without an MBID. Tags are never uploaded.
+
+Sync never writes tags. To write all your loves/hates at once, sync, then run `Write love/hate tags`; it shows how many files will change and asks first.
+
+### Playlist column
 
 Show love status in a playlist column:
 

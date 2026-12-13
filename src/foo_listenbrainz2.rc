@@ -28,9 +28,11 @@ BEGIN
     AUTOCHECKBOX    "Skip submitting these tracks:", IDC_CHECK_SKIP, 7, 135, 180, 10
     GROUPBOX        "Query", IDC_STATIC, 7, 149, 220, 34
     EDITTEXT        IDC_EDIT_QUERY, 19, 163, 200, 14, ES_AUTOHSCROLL
-    GROUPBOX        "Love / hate", IDC_STATIC, 4, 190, 260, 40
+    GROUPBOX        "Love / hate", IDC_STATIC, 4, 190, 260, 56
     AUTOCHECKBOX    "Toolbar/menu buttons act on selected tracks, not the playing track", IDC_CHECK_FEEDBACK_SELECTION, 10, 202, 250, 10
     AUTOCHECKBOX    "Sync loves/hates from ListenBrainz at startup", IDC_CHECK_FEEDBACK_SYNC, 10, 216, 250, 10
+    AUTOCHECKBOX    "Also save love/hate in file tag:", IDC_CHECK_FEEDBACK_TAG, 10, 230, 130, 10
+    EDITTEXT        IDC_EDIT_FEEDBACK_TAG, 142, 228, 80, 14, ES_AUTOHSCROLL | ES_UPPERCASE
     LTEXT           "User Token:", IDC_STATIC, 8, 35, 40, 8, SS_LEFT
     LTEXT           "API root URL:", IDC_STATIC, 8, 57, 48, 8, SS_LEFT
 END

@@ -81,7 +81,69 @@ namespace lbz
 			return is_uuid(mbid) ? mbid : nullptr;
 		}
 
-				const char* score_name(int score)
+		// ---- file tag ---------------------------------------------------------
+
+		std::string tag_name()
+		{
+			std::string t = prefs::str_feedback_tag.get_ptr();
+			return t.empty() ? std::string(prefs::defaults::str_feedback_tag) : t;
+		}
+
+		int tag_score(const file_info& info, const std::string& tag)
+		{
+			const char* v = info.meta_get(tag.c_str(), 0);
+			if (!v) return 0;
+			int n = atoi(v);
+			return n > 0 ? 1 : n < 0 ? -1 : 0;
+		}
+
+		// Local store first; with the tag option on, fall back to the file tag.
+		int get_score(const file_info& info)
+		{
+			const char* mbid = get_mbid(info);
+			int score = mbid ? store.get(mbid) : 0;
+			if (score == 0 && prefs::check_feedback_tag.get_value()) score = tag_score(info, tag_name());
+			return score;
+		}
+
+		// Whether the file tag differs from the stored score.
+		bool tag_differs(const file_info& info, const std::string& tag)
+		{
+			const char* mbid = get_mbid(info);
+			if (!mbid) return false;
+			int want = store.get(mbid);
+			if (want == 0) return info.meta_get(tag.c_str(), 0) != nullptr;
+			const char* v = info.meta_get(tag.c_str(), 0);
+			return !v || strcmp(v, want > 0 ? "1" : "-1") != 0;
+		}
+
+		// Writes the stored score of each track (by MBID) to the tag; removes the tag when there is none.
+		class tag_filter : public file_info_filter
+		{
+		public:
+			tag_filter(const std::string& tag) : m_tag(tag) {}
+
+			bool apply_filter(trackRef, t_filestats, file_info& info) override
+			{
+				if (!tag_differs(info, m_tag)) return false;
+				int want = store.get(get_mbid(info));
+				if (want == 0) info.meta_remove_field(m_tag.c_str());
+				else info.meta_set(m_tag.c_str(), want > 0 ? "1" : "-1");
+				return true;
+			}
+
+		private:
+			std::string m_tag;
+		};
+
+		// Main thread only. Files that can't be written are reported by foobar2000.
+		void write_tags(const metadb_handle_list& items)
+		{
+			if (items.get_count() == 0) return;
+			metadb_io_v2::get()->update_info_async(items, fb2k::service_new<tag_filter>(tag_name()), core_api::get_main_window(), metadb_io_v2::op_flag_delay_ui, nullptr);
+		}
+
+		const char* score_name(int score)
 		{
 			switch (score)
 			{
@@ -124,10 +186,10 @@ namespace lbz
 			return buffer.get_ptr();
 		}
 
-		// Tell everything showing %lb_feedback% to redraw. Main thread only.
-		void refresh(const std::set<std::string>* only)
+		// Library, all playlists and the playing track. Main thread only.
+		metadb_handle_list known_items()
 		{
-			metadb_handle_list all, out;
+			metadb_handle_list all;
 			library_manager::get()->get_all_items(all);
 			auto pm = playlist_manager::get();
 			for (size_t i = 0, n = pm->get_playlist_count(); i < n; ++i)
@@ -139,20 +201,34 @@ namespace lbz
 			metadb_handle_ptr playing;
 			if (playback_control::get()->get_now_playing(playing)) all.add_item(playing);
 			all.sort_by_pointer_remove_duplicates();
+			return all;
+		}
 
-			if (only == nullptr)
+		metadb_handle_list with_mbids(const metadb_handle_list& all, const std::set<std::string>& mbids)
+		{
+			metadb_handle_list out;
+			for (size_t i = 0; i < all.get_count(); ++i)
 			{
-				out = all;
+				const char* mbid = get_mbid(all[i]->get_info_ref()->info());
+				if (mbid && mbids.count(mbid)) out.add_item(all[i]);
 			}
-			else
-			{
-				for (size_t i = 0; i < all.get_count(); ++i)
-				{
-					const char* mbid = get_mbid(all[i]->get_info_ref()->info());
-					if (mbid && only->count(mbid)) out.add_item(all[i]);
-				}
-			}
-			if (out.get_count()) metadb_io::get()->dispatch_refresh(out);
+			return out;
+		}
+
+		// Tell everything showing %lb_feedback% to redraw. Main thread only.
+		void refresh_all()
+		{
+			metadb_handle_list all = known_items();
+			if (all.get_count()) metadb_io::get()->dispatch_refresh(all);
+		}
+
+		// After a successful send: redraw, and save in the file tag if enabled. Main thread only.
+		void on_sent(const std::set<std::string>& changed)
+		{
+			metadb_handle_list items = with_mbids(known_items(), changed);
+			if (items.get_count() == 0) return;
+			metadb_io::get()->dispatch_refresh(items);
+			if (prefs::check_feedback_tag.get_value()) write_tags(items);
 		}
 
 		// ---- sending --------------------------------------------------------
@@ -172,6 +248,7 @@ namespace lbz
 
 			std::vector<std::pair<std::string, std::string>> work; // mbid, label
 			std::set<std::string> seen;
+			std::vector<int> current;
 			size_t no_mbid = 0;
 			for (size_t i = 0; i < items.get_count(); ++i)
 			{
@@ -181,6 +258,7 @@ namespace lbz
 				if (!seen.insert(mbid).second) continue;
 				const char* title = info.meta_get("title", 0);
 				work.emplace_back(mbid, title ? title : mbid);
+				current.push_back(get_score(info));
 			}
 
 			if (work.empty())
@@ -192,7 +270,7 @@ namespace lbz
 			}
 
 			// Toggle: loving tracks that are all loved already removes the love (same for hate).
-			if (score != 0 && std::all_of(work.begin(), work.end(), [score](const auto& w) { return store.get(w.first.c_str()) == score; }))
+			if (score != 0 && std::all_of(current.begin(), current.end(), [score](int c) { return c == score; }))
 			{
 				score = 0;
 			}
@@ -233,7 +311,7 @@ namespace lbz
 
 					if (!changed->empty())
 					{
-						fb2k::inMainThread([changed]() { refresh(changed.get()); });
+						fb2k::inMainThread([changed]() { on_sent(*changed); });
 					}
 					if (!errors.empty() || no_mbid)
 					{
@@ -248,6 +326,7 @@ namespace lbz
 		// ---- sync -----------------------------------------------------------
 
 		std::atomic<bool> syncing{ false };
+		std::atomic<bool> synced{ false }; // a sync succeeded this session
 
 		void sync_feedback(bool interactive)
 		{
@@ -297,8 +376,9 @@ namespace lbz
 
 						size_t total = map.size();
 						store.replace(std::move(map));
+						synced = true;
 						spam(PFC_string_formatter() << "Synced " << total << " love/hate(s) from ListenBrainz for " << user.c_str());
-						fb2k::inMainThread([]() { refresh(nullptr); });
+						fb2k::inMainThread([]() { refresh_all(); });
 					}
 					catch (const std::exception& e)
 					{
@@ -325,8 +405,7 @@ namespace lbz
 			library_manager::get()->get_all_items(all);
 			for (size_t i = 0; i < all.get_count(); ++i)
 			{
-				const char* mbid = get_mbid(all[i]->get_info_ref()->info());
-				if (mbid && store.get(mbid) > 0) loved.add_item(all[i]);
+				if (get_score(all[i]->get_info_ref()->info()) > 0) loved.add_item(all[i]);
 			}
 			if (loved.get_count() == 0)
 			{
@@ -342,6 +421,30 @@ namespace lbz
 			pm->set_active_playlist(idx);
 			pm->set_playing_playlist(idx);
 			playback_control::get()->start(playback_control::track_command_default);
+		}
+
+		// Write the synced loves/hates to the file tags of library tracks, after confirmation. Main thread only.
+		void write_all_tags()
+		{
+			if (!synced)
+			{
+				popup("Sync loves/hates first, so tags are written from up-to-date data.", "write tags");
+				return;
+			}
+			std::string tag = tag_name();
+			metadb_handle_list all, out;
+			library_manager::get()->get_all_items(all);
+			for (size_t i = 0; i < all.get_count(); ++i)
+			{
+				if (tag_differs(all[i]->get_info_ref()->info(), tag)) out.add_item(all[i]);
+			}
+			if (out.get_count() == 0)
+			{
+				popup("All " + tag + " tags in the Media Library already match your loves/hates.", "write tags");
+				return;
+			}
+			std::string msg = "Update the " + tag + " tag in " + std::to_string(out.get_count()) + " Media Library file(s) to match your ListenBrainz loves/hates?";
+			if (uMessageBox(core_api::get_main_window(), msg.c_str(), component_name, MB_YESNO | MB_ICONQUESTION) == IDYES) write_tags(out);
 		}
 
 		bool shift_down()
@@ -369,9 +472,7 @@ namespace lbz
 		{
 			metadb_info_container::ptr info;
 			if (!handle->get_info_ref(info)) return false;
-			const char* mbid = get_mbid(info->info());
-			if (!mbid) return false;
-			int score = store.get(mbid);
+			int score = get_score(info->info());
 			if (score == 0) return false;
 			out->write(titleformat_inputtypes::meta, score > 0 ? "1" : "-1", SIZE_MAX);
 			return true;
@@ -385,7 +486,7 @@ namespace lbz
 	class lbz_feedback_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_love, cmd_hate, cmd_remove, cmd_sync, cmd_play_loved, cmd_count };
+		enum { cmd_love, cmd_hate, cmd_remove, cmd_sync, cmd_play_loved, cmd_write_tags, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
@@ -398,6 +499,7 @@ namespace lbz
 			case cmd_remove: return guids::mainmenu_remove_feedback;
 			case cmd_sync: return guids::mainmenu_sync_feedback;
 			case cmd_play_loved: return guids::mainmenu_play_loved;
+			case cmd_write_tags: return guids::mainmenu_write_tags;
 			default: uBugCheck();
 			}
 		}
@@ -414,7 +516,8 @@ namespace lbz
 			case cmd_hate: out = PFC_string_formatter() << "ListenBrainz: Hate " << target(); break;
 			case cmd_remove: out = PFC_string_formatter() << "ListenBrainz: Remove love/hate of " << target(); break;
 			case cmd_sync: out = "ListenBrainz: Sync loves/hates"; break;
-			default: out = "ListenBrainz: Play loved tracks"; break;
+			case cmd_play_loved: out = "ListenBrainz: Play loved tracks"; break;
+			default: out = "ListenBrainz: Write love/hate tags"; break;
 			}
 		}
 
@@ -426,7 +529,8 @@ namespace lbz
 			case cmd_hate: out = "Hate on ListenBrainz; if already hated, remove the hate. Shift always removes."; break;
 			case cmd_remove: out = "Remove love/hate on ListenBrainz."; break;
 			case cmd_sync: out = "Download your loves/hates from ListenBrainz for the %lb_feedback% field."; break;
-			default: out = "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it."; break;
+			case cmd_play_loved: out = "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it."; break;
+			default: out = "Write synced loves/hates to a file tag in the Media Library."; break;
 			}
 			return true;
 		}
@@ -435,7 +539,8 @@ namespace lbz
 		{
 			flags = 0;
 			get_name(index, out);
-			if (index != cmd_play_loved && !is_valid_token()) flags |= flag_disabled;
+			if (index == cmd_write_tags) { if (!prefs::check_feedback_tag.get_value()) flags |= flag_disabled; }
+			else if (index != cmd_play_loved && !is_valid_token()) flags |= flag_disabled;
 			return true;
 		}
 
@@ -449,6 +554,11 @@ namespace lbz
 			if (index == cmd_play_loved)
 			{
 				play_loved();
+				return;
+			}
+			if (index == cmd_write_tags)
+			{
+				write_all_tags();
 				return;
 			}
 			metadb_handle_list items;
@@ -475,23 +585,23 @@ namespace lbz
 	{
 	public:
 		GUID get_parent() override { return context_group; }
-		unsigned get_num_items() override { return 5; }
+		unsigned get_num_items() override { return 6; }
 
 		void get_item_name(unsigned index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Love", "Hate", "Remove love/hate", "Sync loves/hates", "Play loved tracks" };
+			static const char* names[] = { "Love", "Hate", "Remove love/hate", "Sync loves/hates", "Play loved tracks", "Write love/hate tags" };
 			out = names[index];
 		}
 
 		GUID get_item_guid(unsigned index) override
 		{
-			static const GUID ids[] = { guids::context_love, guids::context_hate, guids::context_remove, guids::context_sync, guids::context_play_loved };
+			static const GUID ids[] = { guids::context_love, guids::context_hate, guids::context_remove, guids::context_sync, guids::context_play_loved, guids::context_write_tags };
 			return ids[index];
 		}
 
 		bool get_item_description(unsigned index, pfc::string_base& out) override
 		{
-			static const char* d[] = { "Love the selected tracks on ListenBrainz, or remove the love if all are loved already.", "Hate the selected tracks on ListenBrainz, or remove the hate if all are hated already.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it." };
+			static const char* d[] = { "Love the selected tracks on ListenBrainz, or remove the love if all are loved already.", "Hate the selected tracks on ListenBrainz, or remove the hate if all are hated already.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it.", "Write synced loves/hates to a file tag in the Media Library." };
 			out = d[index];
 			return true;
 		}
@@ -500,6 +610,7 @@ namespace lbz
 		{
 			if (index == 3) sync_feedback(true);
 			else if (index == 4) play_loved();
+			else if (index == 5) write_all_tags();
 			else send_feedback(data, score_for(index));
 		}
 	};

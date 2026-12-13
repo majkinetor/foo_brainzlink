@@ -14,6 +14,8 @@ namespace lbz
 			static constexpr bool check_client_details = true;
 			static constexpr bool check_feedback_selection = false;
 			static constexpr bool check_feedback_sync = true;
+			static constexpr bool check_feedback_tag = false;
+			static constexpr const char* str_feedback_tag = "LBLOVE";
 
 			static constexpr const char* str_user_token = "";
 			static constexpr const char* str_api_url = "https://api.listenbrainz.org/1";
@@ -29,6 +31,8 @@ namespace lbz
 		extern cfg_bool check_client_details;
 		extern cfg_bool check_feedback_selection;
 		extern cfg_bool check_feedback_sync;
+		extern cfg_bool check_feedback_tag;
+		extern cfg_string str_feedback_tag;
 
 		extern cfg_string str_user_token;
 		extern cfg_string str_api_url;
