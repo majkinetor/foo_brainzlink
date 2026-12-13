@@ -2,6 +2,10 @@
 
 foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). 
 
+<img height="300" alt="image" src="https://github.com/user-attachments/assets/2fc37da0-45e8-494a-a5e1-2924278f1106" />
+&nbsp;
+<img height="300" alt="image" src="https://github.com/user-attachments/assets/3e69fdab-feb7-4169-bbdb-323ef539168a" />
+
 ## Features
 
 - **Listen submission** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
