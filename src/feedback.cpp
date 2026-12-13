@@ -337,7 +337,11 @@ namespace lbz
 				if (interactive) popup("Set a valid ListenBrainz token in the preferences first.", "sync failed");
 				return;
 			}
-			if (syncing.exchange(true)) return;
+			if (syncing.exchange(true))
+			{
+				if (interactive) popup("A sync is already running.", "sync");
+				return;
+			}
 
 			std::string base = get_api_root();
 			std::string token = prefs::str_user_token.get_ptr();
@@ -376,11 +380,34 @@ namespace lbz
 							if (r["feedback"].size() < static_cast<size_t>(count)) break;
 						}
 
-						size_t total = map.size();
+						size_t total = map.size(), loved = 0;
+						for (const auto& kv : map) if (kv.second > 0) ++loved;
 						store.replace(std::move(map));
 						synced = true;
 						spam(PFC_string_formatter() << "Synced " << total << " love/hate(s) from ListenBrainz for " << user.c_str());
-						fb2k::inMainThread([]() { refresh_all(); });
+						fb2k::inMainThread([interactive, user, loved, hated = total - loved]()
+							{
+								refresh_all();
+								if (!interactive) return;
+								metadb_handle_list all;
+								library_manager::get()->get_all_items(all);
+								size_t lib_loved = 0, lib_hated = 0;
+								for (size_t i = 0; i < all.get_count(); ++i)
+								{
+									const char* mbid = get_mbid(all[i]->get_info_ref()->info());
+									int sc = mbid ? store.get(mbid) : 0;
+									if (sc > 0) ++lib_loved; else if (sc < 0) ++lib_hated;
+								}
+								popup("Synced from ListenBrainz for " + user + ":
+
+"
+									+ std::to_string(loved) + " loved, " + std::to_string(hated) + " hated recording(s).
+"
+									+ "In the Media Library: " + std::to_string(lib_loved) + " loved, " + std::to_string(lib_hated) + " hated track(s).
+
+"
+									+ "Tracks are matched by their MUSICBRAINZ_TRACKID tag.", "sync done");
+							});
 					}
 					catch (const std::exception& e)
 					{
