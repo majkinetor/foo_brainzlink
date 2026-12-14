@@ -77,12 +77,6 @@
     <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\ui_extension.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\win32_helpers.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
-    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\window_helper.cpp">
-      <Filter>Source Files</Filter>
-    </ClCompile>
     <ClCompile Include="cache.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

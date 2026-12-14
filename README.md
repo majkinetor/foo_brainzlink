@@ -1,6 +1,6 @@
 # BrainzLink
 
-foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja). 
+foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja), and to [MusicBrainz](https://musicbrainz.org).
 
 | Context menu                                                     | Preferences                                                            |
 | ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
@@ -17,6 +17,9 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 - **Play loved tracks**: builds a "ListenBrainz loved" playlist from your Media Library and plays it.
 - **Skip filter**: a query for tracks never to submit.
 - **Custom server** support via the API root URL.
+- **[Open on MusicBrainz](#open-on-musicbrainz)**: the recording, release, release group or artist of the playing or selected tracks.
+- **[MusicBrainz collections](#collections)**: add and remove tracks, show them with `%mb_collections%`, browse and play them in a panel.
+- **[Add release to MusicBrainz](#add-release-to-musicbrainz)**: opens the release editor filled in from an album's tags.
 
 ## Requirements and installation
 
@@ -33,6 +36,20 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
 - **Love / hate**: make the commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
+
+### MusicBrainz preferences
+
+`File > Preferences > Tools > BrainzLink > MusicBrainz`
+
+| Setting                     | Does                                                                                         |
+| --------------------------- | -------------------------------------------------------------------------------------------- |
+| Server                      | `musicbrainz.org`, `beta.musicbrainz.org`, `test.musicbrainz.org (sandbox)` or `Custom`      |
+| Custom URL                  | The server for `Custom`                                                                      |
+| Client ID, Client secret    | Empty for musicbrainz.org and beta; other servers need an installed application you register |
+| Sign in... / Finish sign-in | Opens the MusicBrainz authorize page; paste the code it shows and click `Finish sign-in`     |
+| Sign out                    | Forgets the account and its cached collections                                               |
+| Sync collections at startup | Syncs collections when foobar2000 starts                                                     |
+| Sync now                    | Syncs collections                                                                            |
 
 ## Love and hate
 
@@ -62,6 +79,41 @@ Show love status in a playlist column:
 
     $ifequal(%lb_feedback%,1,♥,$ifequal(%lb_feedback%,-1,✗,))
 
+## MusicBrainz
+
+Commands are in the `Playback > MusicBrainz` menu (playing track, or the selection when nothing plays) and the right-click `MusicBrainz` submenu (selection).
+
+### Open on MusicBrainz
+
+`Open recording`, `Open release`, `Open release group` and `Open artist` open the page from the `MUSICBRAINZ_TRACKID`, `MUSICBRAINZ_ALBUMID`, `MUSICBRAINZ_RELEASEGROUPID` or `MUSICBRAINZ_ARTISTID` tag. A track without it opens a search by its title, album or artist. At most 10 pages open at once.
+
+### Collections
+
+Sign in first in the [preferences](#musicbrainz-preferences). Recording and release collections are supported; a track belongs to a recording collection by its `MUSICBRAINZ_TRACKID` and to a release collection by its `MUSICBRAINZ_ALBUMID`.
+
+| Command                    | Does                                             |
+| -------------------------- | ------------------------------------------------ |
+| Add to collection > name   | Adds the selected tracks' recordings or releases |
+| Remove from collection > … | Lists only collections holding a selected track  |
+| Sync collections           | Downloads your collections and what they hold    |
+
+Show the collections of a track in a playlist column or the status bar with `%mb_collections%`, e.g. `EH Player, Nice tracks`.
+
+#### Collections panel
+
+Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Columns UI: `Panels`). It lists your collections with how many of their items are in the Media Library, and the items of the selected one.
+
+- **Filter**: `All`, `Available locally` or `Missing`. Missing items are grey.
+- **Play** or double-click a collection: fills its own playlist, `MB: <collection name>`, with the local tracks and plays it. Double-click an item to start there, or a missing one to open it on MusicBrainz.
+- Right-click a collection: `Play`, `Send to playlist`, `Open on MusicBrainz`, `Sync`, `Delete...`. Right-click an item: `Play`, `Open on MusicBrainz`, `Remove from collection`.
+- `New...` and `Delete...` open the MusicBrainz website, where collections are created and deleted; sync afterwards.
+
+### Add release to MusicBrainz
+
+`Add release to MusicBrainz...` on the selected tracks, or `Add release to MusicBrainz from playlist...` in the `Playback` menu for the active playlist, opens the MusicBrainz release editor in the browser, filled in from the tags: album, album artist, date, label, catalog number, barcode, type, status, language, script, and one medium per `DISCNUMBER` with track titles, lengths, artists and recording MBIDs. Check it and submit it on the website.
+
+The tracks must be of one album. Tracks already tagged with one release offer to open it instead.
+
 ## Submission rules
 
 - The track is at least 5 seconds long and has `ARTIST` and `TITLE`
@@ -72,6 +124,8 @@ Show love status in a playlist column:
 Also sent when present: album artist, album, date, track/disc numbers and totals, ISRC, the MusicBrainz artist, track, album, release group, release track and work IDs, and the duration. Artist and work MBIDs send all values; `ARTIST` sends the first value unless set otherwise; other tags send the first value.
 
 ## Notes
+
+- MusicBrainz is asked at most about once a second, so syncing large collections takes a while.
 
 - Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2)
 - License: [MIT](LICENSE.txt)

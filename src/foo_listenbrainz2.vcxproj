@@ -248,12 +248,6 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "%component_path%\"
     <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\ui_extension.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
     </ClCompile>
-    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\win32_helpers.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
-    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\window_helper.cpp">
-      <PrecompiledHeader>NotUsing</PrecompiledHeader>
-    </ClCompile>
     <ClCompile Include="preferences.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
