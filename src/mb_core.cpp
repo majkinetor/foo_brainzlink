@@ -747,7 +747,7 @@ namespace lbz::mb
 					{
 						for (size_t i = 0; i < items.size(); i += 100)
 						{
-							std::vector<item> batch(items.begin() + i, items.begin() + std::min(items.size(), i + 100));
+							std::vector<item> batch(items.begin() + i, items.begin() + (std::min)(items.size(), i + 100));
 							std::string list;
 							for (const auto& b : batch) list += (list.empty() ? "" : ";") + b.mbid;
 							api(c, add ? "PUT" : "DELETE", "/collection/" + id + "/" + type + "s/" + list + "?client=" + url_encode(std::string("BrainzLink-") + component_version));

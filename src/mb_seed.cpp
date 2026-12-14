@@ -125,7 +125,7 @@ namespace lbz::mb
 			t.handle = handles[i];
 			if (!t.handle->get_info(t.info)) continue;
 			t.position = i;
-			t.disc = std::max(1, number(meta(t.info, "DISCNUMBER")));
+			t.disc = (std::max)(1, number(meta(t.info, "DISCNUMBER")));
 			t.number = number(meta(t.info, "TRACKNUMBER"));
 			tracks.push_back(std::move(t));
 		}

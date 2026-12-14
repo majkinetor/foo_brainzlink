@@ -92,21 +92,21 @@ namespace lbz::mb
 					GetDlgItem(id).MoveWindow(x, gap, bw, m_row);
 					x += bw + gap;
 				}
-				GetDlgItem(IDC_MB_PANEL_STATUS).MoveWindow(x + gap, gap + (m_row - dlu(8)) / 2, std::max(0, w - x - 2 * gap), dlu(8) + 2);
+				GetDlgItem(IDC_MB_PANEL_STATUS).MoveWindow(x + gap, gap + (m_row - dlu(8)) / 2, (std::max)(0, w - x - 2 * gap), dlu(8) + 2);
 
-				const int top = gap * 2 + std::max(m_row, (int)fr.Height());
-				const int lh = std::max(0, h - top - gap);
+				const int top = gap * 2 + (std::max)(m_row, (int)fr.Height());
+				const int lh = (std::max)(0, h - top - gap);
 				if (w >= 480)
 				{
-					const int cw = std::max(0, (w - 3 * gap) * 2 / 5);
+					const int cw = (std::max)(0, (w - 3 * gap) * 2 / 5);
 					m_collections.MoveWindow(gap, top, cw, lh);
-					m_items.MoveWindow(gap * 2 + cw, top, std::max(0, w - cw - 3 * gap), lh);
+					m_items.MoveWindow(gap * 2 + cw, top, (std::max)(0, w - cw - 3 * gap), lh);
 				}
 				else
 				{
-					const int ch = std::max(0, (lh - gap) * 2 / 5);
-					m_collections.MoveWindow(gap, top, std::max(0, w - 2 * gap), ch);
-					m_items.MoveWindow(gap, top + ch + gap, std::max(0, w - 2 * gap), std::max(0, lh - ch - gap));
+					const int ch = (std::max)(0, (lh - gap) * 2 / 5);
+					m_collections.MoveWindow(gap, top, (std::max)(0, w - 2 * gap), ch);
+					m_items.MoveWindow(gap, top + ch + gap, (std::max)(0, w - 2 * gap), (std::max)(0, lh - ch - gap));
 				}
 			}
 
