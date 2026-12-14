@@ -84,13 +84,14 @@ namespace lbz::mb
 			void OnSize(UINT, CSize size)
 			{
 				if (!m_text) return;
-				const int bottom = size.cy - m_gap - m_button.cy;
-				m_text.MoveWindow(m_margin, m_margin, (std::max)(0, size.cx - 2 * m_margin), (std::max)(0, bottom - m_gap - m_margin));
-				int x = size.cx - m_gap - m_button.cx;
+				const int w = size.cx, h = size.cy, bw = m_button.cx, bh = m_button.cy;
+				const int bottom = h - m_gap - bh;
+				m_text.MoveWindow(m_margin, m_margin, (std::max)(0, w - 2 * m_margin), (std::max)(0, bottom - m_gap - m_margin));
+				int x = w - m_gap - bw;
 				for (int id : { IDCANCEL, IDC_MB_LOG_CLEAR, IDC_MB_LOG_COPY })
 				{
-					GetDlgItem(id).MoveWindow(x, bottom, m_button.cx, m_button.cy);
-					x -= m_button.cx + 4;
+					GetDlgItem(id).MoveWindow(x, bottom, bw, bh);
+					x -= bw + 4;
 				}
 				Invalidate();
 			}
