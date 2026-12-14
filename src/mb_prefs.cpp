@@ -1,0 +1,222 @@
+#include "stdafx.h"
+#include "musicbrainz.h"
+#include "foobar2000/SDK/coreDarkMode.h"
+#include <memory>
+
+// Preferences page Tools > BrainzLink > MusicBrainz: server, OAuth client, sign-in, startup sync.
+namespace lbz::mb
+{
+	class mb_preferences_instance : public CDialogImpl<mb_preferences_instance>, public preferences_page_instance
+	{
+	public:
+		mb_preferences_instance(preferences_page_callback::ptr callback) : m_callback(callback) {}
+		~mb_preferences_instance() { *m_alive = false; }
+
+		enum { IDD = IDD_MB_PREFERENCES };
+
+		BEGIN_MSG_MAP_EX(mb_preferences_instance)
+			MSG_WM_INITDIALOG(OnInitDialog)
+			MSG_WM_DESTROY(OnDestroy)
+			COMMAND_HANDLER_EX(IDC_MB_SERVER, CBN_SELCHANGE, OnChanged)
+			COMMAND_HANDLER_EX(IDC_MB_CUSTOM_URL, EN_CHANGE, OnChanged)
+			COMMAND_HANDLER_EX(IDC_MB_CLIENT_ID, EN_CHANGE, OnChanged)
+			COMMAND_HANDLER_EX(IDC_MB_CLIENT_SECRET, EN_CHANGE, OnChanged)
+			COMMAND_HANDLER_EX(IDC_MB_SYNC_STARTUP, BN_CLICKED, OnChanged)
+			COMMAND_HANDLER_EX(IDC_MB_CODE, EN_CHANGE, OnCodeChanged)
+			COMMAND_HANDLER_EX(IDC_MB_SIGN_IN, BN_CLICKED, OnSignIn)
+			COMMAND_HANDLER_EX(IDC_MB_SIGN_OUT, BN_CLICKED, OnSignOut)
+			COMMAND_HANDLER_EX(IDC_MB_SUBMIT_CODE, BN_CLICKED, OnSubmitCode)
+			COMMAND_HANDLER_EX(IDC_MB_SYNC_NOW, BN_CLICKED, OnSyncNow)
+		END_MSG_MAP()
+
+		BOOL OnInitDialog(CWindow, LPARAM)
+		{
+			m_server = GetDlgItem(IDC_MB_SERVER);
+			for (const wchar_t* s : { L"musicbrainz.org", L"beta.musicbrainz.org", L"test.musicbrainz.org (sandbox)", L"Custom" }) m_server.AddString(s);
+			m_server.SetCurSel((int)prefs::server.get_value());
+			m_custom = GetDlgItem(IDC_MB_CUSTOM_URL);
+			pfc::setWindowText(m_custom, prefs::custom_url);
+			m_custom.SetCueBannerText(L"https://musicbrainz.example.org");
+			m_client_id = GetDlgItem(IDC_MB_CLIENT_ID);
+			pfc::setWindowText(m_client_id, prefs::client_id);
+			m_client_secret = GetDlgItem(IDC_MB_CLIENT_SECRET);
+			pfc::setWindowText(m_client_secret, prefs::client_secret);
+			m_code = GetDlgItem(IDC_MB_CODE);
+			m_code.SetCueBannerText(L"Paste the code from MusicBrainz");
+			m_sync_startup = GetDlgItem(IDC_MB_SYNC_STARTUP);
+			m_sync_startup.SetCheck(prefs::sync_startup.get_value());
+
+			m_hooks.AddDialogWithControls(*this);
+			update();
+			return FALSE;
+		}
+
+		void OnDestroy()
+		{
+			*m_alive = false;
+		}
+
+		uint32_t get_state() override
+		{
+			uint32_t state = preferences_state::resettable | preferences_state::dark_mode_supported;
+			if (has_changed()) state |= preferences_state::changed;
+			return state;
+		}
+
+		void apply() override
+		{
+			prefs::server = selected_server();
+			prefs::custom_url = pfc::getWindowText(m_custom);
+			prefs::client_id = pfc::getWindowText(m_client_id);
+			prefs::client_secret = pfc::getWindowText(m_client_secret);
+			prefs::sync_startup = m_sync_startup.IsChecked();
+			notify_views();
+			update();
+		}
+
+		void reset() override
+		{
+			m_server.SetCurSel(server_production);
+			pfc::setWindowText(m_custom, "");
+			pfc::setWindowText(m_client_id, "");
+			pfc::setWindowText(m_client_secret, "");
+			m_sync_startup.SetCheck(false);
+			update();
+			m_callback->on_state_changed();
+		}
+
+	private:
+		int selected_server()
+		{
+			int s = m_server.GetCurSel();
+			return s < 0 ? (int)server_production : s;
+		}
+
+		bool has_changed()
+		{
+			if (selected_server() != (int)prefs::server.get_value()) return true;
+			if (!pfc::getWindowText(m_custom).equals(prefs::custom_url)) return true;
+			if (!pfc::getWindowText(m_client_id).equals(prefs::client_id)) return true;
+			if (!pfc::getWindowText(m_client_secret).equals(prefs::client_secret)) return true;
+			if (m_sync_startup.IsChecked() != prefs::sync_startup.get_value()) return true;
+			return false;
+		}
+
+		void update()
+		{
+			const int kind = selected_server();
+			m_custom.EnableWindow(kind == server_custom);
+			const bool builtin = has_builtin_client(kind);
+			m_client_id.SetCueBannerText(builtin ? L"Built-in" : L"Required: register an application on this server");
+			m_client_secret.SetCueBannerText(builtin ? L"Built-in" : L"Required");
+			pfc::setWindowText(GetDlgItem(IDC_MB_CLIENT_NOTE), builtin
+				? "Leave empty to use BrainzLink's own application. Other servers need an application you register at <server>/account/applications (type: installed application)."
+				: "Register an installed application at <server>/account/applications and enter its client ID and secret.");
+
+			const bool in = signed_in();
+			std::string account = in ? "Signed in to " + root() + " as " + user_name() : "Not signed in to " + root();
+			pfc::setWindowText(GetDlgItem(IDC_MB_ACCOUNT), account.c_str());
+			GetDlgItem(IDC_MB_SIGN_OUT).EnableWindow(in);
+			GetDlgItem(IDC_MB_SYNC_NOW).EnableWindow(in);
+			GetDlgItem(IDC_MB_SIGN_IN).EnableWindow(!m_busy);
+			m_code.EnableWindow(m_waiting_code && !m_busy);
+			GetDlgItem(IDC_MB_SUBMIT_CODE).EnableWindow(m_waiting_code && !m_busy && m_code.GetWindowTextLength() > 0);
+		}
+
+		void status(const char* text)
+		{
+			pfc::setWindowText(GetDlgItem(IDC_MB_SIGN_STATUS), text);
+		}
+
+		void OnChanged(UINT, int, CWindow)
+		{
+			update();
+			m_callback->on_state_changed();
+		}
+
+		void OnCodeChanged(UINT, int, CWindow)
+		{
+			update();
+		}
+
+		void OnSignIn(UINT, int, CWindow)
+		{
+			// The sign-in goes to the server shown, so keep what is entered.
+			if (has_changed())
+			{
+				apply();
+				m_callback->on_state_changed();
+			}
+			std::string id = prefs::client_id.get_ptr();
+			if (id.empty() && !has_builtin_client((int)prefs::server.get_value()))
+			{
+				status("Enter the client ID and secret of an application registered on this server first.");
+				return;
+			}
+			open_url(authorize_url());
+			m_waiting_code = true;
+			pfc::setWindowText(m_code, "");
+			status("Allow access in the browser, then paste the code MusicBrainz shows here and click Finish sign-in.");
+			update();
+			m_code.SetFocus();
+		}
+
+		void OnSubmitCode(UINT, int, CWindow)
+		{
+			std::string code = pfc::getWindowText(m_code).get_ptr();
+			if (code.empty()) return;
+			m_busy = true;
+			status("Signing in...");
+			update();
+			auto alive = m_alive;
+			finish_sign_in(code, [this, alive](const std::string& error)
+				{
+					if (!*alive) return;
+					m_busy = false;
+					if (error.empty())
+					{
+						m_waiting_code = false;
+						pfc::setWindowText(m_code, "");
+						status("Signed in. Syncing collections...");
+					}
+					else status(("Sign-in failed: " + error).c_str());
+					update();
+				});
+		}
+
+		void OnSignOut(UINT, int, CWindow)
+		{
+			sign_out();
+			status("Signed out. The cached collections were cleared.");
+			update();
+		}
+
+		void OnSyncNow(UINT, int, CWindow)
+		{
+			sync(true);
+		}
+
+		CComboBox m_server;
+		CEdit m_custom, m_client_id, m_client_secret, m_code;
+		CCheckBox m_sync_startup;
+		bool m_waiting_code = false, m_busy = false;
+		std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
+		fb2k::CCoreDarkModeHooks m_hooks;
+		preferences_page_callback::ptr m_callback;
+	};
+
+	class mb_preferences_page : public preferences_page_impl<mb_preferences_instance>
+	{
+	public:
+		GUID get_guid() override { return guids::prefs_page; }
+		GUID get_parent_guid() override { return lbz::guids::preferences_page; }
+		const char* get_name() override { return "MusicBrainz"; }
+		bool get_help_url(pfc::string_base& out) override
+		{
+			out = PFC_string_formatter() << help_url << "#musicbrainz";
+			return true;
+		}
+	};
+
+	FB2K_SERVICE_FACTORY(mb_preferences_page);
+}

@@ -222,6 +222,7 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "%component_path%\"
     <ClInclude Include="cache.h" />
     <ClInclude Include="foo_listenbrainz2.h" />
     <ClInclude Include="http_task.h" />
+    <ClInclude Include="musicbrainz.h" />
     <ClInclude Include="preferences.h" />
     <ClInclude Include="resource.h" />
     <ClInclude Include="stdafx.h" />
@@ -236,6 +237,23 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "%component_path%\"
     <ClCompile Include="http_task.cpp" />
     <ClCompile Include="mainmenu.cpp" />
     <ClCompile Include="play.cpp" />
+    <ClCompile Include="mb_core.cpp" />
+    <ClCompile Include="mb_menu.cpp" />
+    <ClCompile Include="mb_panel.cpp" />
+    <ClCompile Include="mb_prefs.cpp" />
+    <ClCompile Include="mb_seed.cpp" />
+    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\columns_ui.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\ui_extension.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\win32_helpers.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
+    <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\window_helper.cpp">
+      <PrecompiledHeader>NotUsing</PrecompiledHeader>
+    </ClCompile>
     <ClCompile Include="preferences.cpp" />
     <ClCompile Include="stdafx.cpp">
       <PrecompiledHeader Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">Create</PrecompiledHeader>
