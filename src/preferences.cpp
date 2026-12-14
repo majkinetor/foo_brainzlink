@@ -191,7 +191,7 @@ namespace lbz
 
 		GUID get_parent_guid() override
 		{
-			return preferences_page::guid_tools;
+			return guids::preferences_branch;
 		}
 
 		bool get_help_url(pfc::string_base& out) override
@@ -202,9 +202,10 @@ namespace lbz
 
 		const char* get_name() override
 		{
-			return component_name;
+			return "ListenBrainz";
 		}
 	};
 
 	FB2K_SERVICE_FACTORY(lbz_preferences_page_impl);
+	static preferences_branch_factory g_preferences_branch(guids::preferences_branch, preferences_page::guid_tools, component_name);
 }

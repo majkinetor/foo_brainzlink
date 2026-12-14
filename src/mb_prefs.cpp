@@ -209,7 +209,7 @@ namespace lbz::mb
 	{
 	public:
 		GUID get_guid() override { return guids::prefs_page; }
-		GUID get_parent_guid() override { return lbz::guids::preferences_page; }
+		GUID get_parent_guid() override { return lbz::guids::preferences_branch; }
 		const char* get_name() override { return "MusicBrainz"; }
 		bool get_help_url(pfc::string_base& out) override
 		{
