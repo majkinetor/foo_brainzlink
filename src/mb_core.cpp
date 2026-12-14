@@ -1,8 +1,11 @@
 #include "stdafx.h"
 #include "musicbrainz.h"
 #include <winhttp.h>
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <exception>
+#include <functional>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -70,7 +73,9 @@ namespace lbz::mb
 		struct response
 		{
 			int status = 0;
-			int retry_after = 0; // seconds, from a Retry-After header
+			bool has_retry_after = false;
+			int retry_after = 0;    // seconds, from Retry-After
+			std::string rate_who;   // X-RateLimit-Who: whose budget ran out ("global" is MusicBrainz's own load)
 			std::string body;
 		};
 
@@ -128,9 +133,22 @@ namespace lbz::mb
 			DWORD status = 0, size = sizeof(status);
 			WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
 			r.status = (int)status;
-			wchar_t retry[32] = {};
-			DWORD retry_size = sizeof(retry);
-			if (WinHttpQueryHeaders(request, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_HEADER_NAME_BY_INDEX, retry, &retry_size, WINHTTP_NO_HEADER_INDEX)) r.retry_after = _wtoi(retry);
+			auto header = [&request](const wchar_t* name, std::wstring& out)
+				{
+					wchar_t buf[128] = {};
+					wcsncpy_s(buf, name, _TRUNCATE);
+					DWORD size = sizeof(buf);
+					if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_CUSTOM, name, buf, &size, WINHTTP_NO_HEADER_INDEX)) return false;
+					out = buf;
+					return true;
+				};
+			std::wstring v;
+			if (header(L"Retry-After", v))
+			{
+				r.has_retry_after = true;
+				r.retry_after = (std::max)(0, _wtoi(v.c_str()));
+			}
+			if (header(L"X-RateLimit-Who", v)) r.rate_who = pfc::stringcvt::string_utf8_from_wide(v.c_str()).get_ptr();
 			for (;;)
 			{
 				DWORD avail = 0;
@@ -144,30 +162,110 @@ namespace lbz::mb
 			return r;
 		}
 
-		// MusicBrainz allows about one request per second per IP address, shared with the browser and
-		// other tools on the same connection; all requests go through here. A 503 (rate limit or busy
-		// server) waits for Retry-After, else backs off 2, 4, 8, 16, 30 s, before giving up.
-		std::mutex net_mutex;
-		std::chrono::steady_clock::time_point last_request;
-
-		response mb_http(const char* method, const std::string& url, const std::string& headers, const std::string& body)
+		// ---- network gate --------------------------------------------------------
+		// A C++ port of the parts of String Theory's MusicBrainz gate (musicbrainz-userscripts,
+		// dev/net/mb-gate.mjs) that matter in one process:
+		//   - requests are paced by their STARTS, not completions, so several run at once: a start
+		//     slot every gap_ms with a burst of `burst` after a quiet spell (GCRA: tat is the
+		//     theoretical arrival time of the next background request);
+		//   - an interactive request (a click) has its own lane (itat) and doesn't queue behind a sync;
+		//   - a 429/503 holds everyone until `cool`. Retry-After is a floor (MusicBrainz sends 0) of
+		//     1 s; X-RateLimit-Who: global is MusicBrainz's own load, so it holds a flat second, while
+		//     any other throttle grows with `hot`, the throttles in a row. Jitter spreads the waiters,
+		//     and the hold moves the whole queue later so it keeps its order;
+		//   - a retry goes to the head of the queue (rhead), not the end.
+		// MusicBrainz publishes one request a second per IP, but its 503s follow its own load more than
+		// our pace; String Theory runs eight a second (#1095 there).
+		namespace gate
 		{
-			std::lock_guard<std::mutex> lock(net_mutex);
-			response r;
-			int backoff = 2;
-			for (int attempt = 0; attempt < 6; ++attempt)
+			using clock = std::chrono::steady_clock;
+			using ms = std::chrono::milliseconds;
+			constexpr ms gap{ 125 }, max_hold{ 60000 }, hot_window{ 30000 };
+			constexpr int burst = 4, max_hot = 6, jitter_ms = 500;
+			constexpr auto give_up_after = std::chrono::seconds(90);
+
+			std::mutex m;
+			clock::time_point tat, itat, rhead, cool;
+			int hot = 0;
+
+			clock::time_point book(bool interactive, bool retry)
 			{
-				auto next = last_request + std::chrono::milliseconds(1100);
-				auto now = std::chrono::steady_clock::now();
-				if (next > now) std::this_thread::sleep_for(next - now);
-				r = http(method, url, headers, body);
-				last_request = std::chrono::steady_clock::now();
-				if (r.status != 503 || attempt == 5) break;
-				int wait = r.retry_after > 0 ? (std::min)(r.retry_after, 60) : backoff;
-				backoff = (std::min)(backoff * 2, 30);
-				std::this_thread::sleep_for(std::chrono::seconds(wait));
+				std::lock_guard<std::mutex> lock(m);
+				const auto now = clock::now();
+				const ms lead = hot ? ms(0) : gap * (burst - 1);
+				clock::time_point at;
+				if (interactive)
+				{
+					// no burst while a sync is queued past now: the two lanes bursting together draw a 503
+					const bool busy = tat > (std::max)(now, itat);
+					at = (std::max)({ now, busy ? itat : itat - lead, cool });
+					itat = (std::max)(itat, at) + gap;
+				}
+				else if (retry)
+				{
+					at = (std::max)({ now, cool, rhead });
+					rhead = at + gap;
+					if (tat > at) tat += gap;
+				}
+				else
+				{
+					at = (std::max)({ now, tat - lead, cool });
+					tat = (std::max)(tat, at) + gap;
+				}
+				return at;
 			}
-			return r;
+
+			// Waits for a start slot; a hold that appears meanwhile sends it back to book again.
+			void wait(bool interactive, bool retry)
+			{
+				for (;;)
+				{
+					auto at = book(interactive, retry);
+					std::this_thread::sleep_until(at);
+					std::lock_guard<std::mutex> lock(m);
+					if (clock::now() >= cool) return;
+					retry = true;
+				}
+			}
+
+			// Records an answer; true when it was a throttle (429/503) and the request should be retried.
+			bool answer(const response& r)
+			{
+				std::lock_guard<std::mutex> lock(m);
+				const auto now = clock::now();
+				if (r.status == 429 || r.status == 503)
+				{
+					const bool load = _stricmp(r.rate_who.c_str(), "global") == 0;
+					if (now > cool + hot_window) hot = 0;
+					if (!load && now >= cool) hot = (std::min)(hot + 1, max_hot);
+					ms hold = (std::max)(ms(1000), ms(r.retry_after * 1000LL));
+					if (!load && !r.has_retry_after) hold *= (std::max)(1, hot);
+					hold += ms(rand() % (jitter_ms + 1));
+					hold = (std::min)(hold, max_hold);
+					const auto from = (std::max)(now, cool);
+					cool = (std::max)(cool, now + hold);
+					const auto d = cool - from;
+					if (d > clock::duration::zero())
+						for (auto* t : { &tat, &itat, &rhead })
+							if (*t > now) *t += d;
+					return true;
+				}
+				if (hot && r.status >= 200 && r.status < 500) hot = now > cool + hot_window ? 0 : hot - 1;
+				return false;
+			}
+		}
+
+		// Every MusicBrainz request goes through the gate. A throttled one is retried until it has
+		// tried for give_up_after; the last answer is returned either way.
+		response mb_http(const char* method, const std::string& url, const std::string& headers, const std::string& body, bool interactive = false)
+		{
+			const auto t0 = gate::clock::now();
+			for (int attempt = 1;; ++attempt)
+			{
+				gate::wait(interactive, attempt > 1);
+				response r = http(method, url, headers, body);
+				if (!gate::answer(r) || gate::clock::now() - t0 > gate::give_up_after) return r;
+			}
 		}
 
 		std::string error_text(const response& r)
@@ -179,6 +277,35 @@ namespace lbz::mb
 				if (j["error"].is_string()) return j["error"].get<std::string>();
 			}
 			return "HTTP " + std::to_string(r.status);
+		}
+
+		// Runs task(0..count-1) on up to `workers` threads; the first exception stops the rest and is rethrown.
+		void run_parallel(size_t count, const std::function<void(size_t)>& task, size_t workers = 4)
+		{
+			std::atomic<size_t> next{ 0 };
+			std::atomic<bool> failed{ false };
+			std::exception_ptr error;
+			std::mutex error_mutex;
+			auto work = [&]()
+				{
+					while (!failed)
+					{
+						const size_t i = next++;
+						if (i >= count) return;
+						try { task(i); }
+						catch (...)
+						{
+							std::lock_guard<std::mutex> lock(error_mutex);
+							if (!error) error = std::current_exception();
+							failed = true;
+						}
+					}
+				};
+			std::vector<std::thread> threads;
+			for (size_t t = 1; t < (std::min)(workers, count); ++t) threads.emplace_back(work);
+			work();
+			for (auto& t : threads) t.join();
+			if (error) std::rethrow_exception(error);
 		}
 
 		// ---- OAuth -----------------------------------------------------------
@@ -240,11 +367,14 @@ namespace lbz::mb
 
 		json token_request(const context& c, const std::string& body)
 		{
-			response r = mb_http("POST", c.root + "/oauth2/token", "Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n", body);
+			response r = mb_http("POST", c.root + "/oauth2/token", "Content-Type: application/x-www-form-urlencoded\r\nAccept: application/json\r\n", body, true);
 			json j = json::parse(r.body, nullptr, false);
 			if (r.status != 200 || !j.is_object() || !j["access_token"].is_string()) throw std::runtime_error("MusicBrainz sign-in: " + error_text(r));
 			return j;
 		}
+
+		// Guards a context's tokens: sync's workers share one.
+		std::mutex token_mutex;
 
 		void refresh_access(context& c)
 		{
@@ -256,23 +386,28 @@ namespace lbz::mb
 			save_tokens(c.root, c.access, c.refresh, c.expiry, {});
 		}
 
-		const std::string& access_token(context& c)
+		std::string access_token(context& c)
 		{
+			std::lock_guard<std::mutex> lock(token_mutex);
 			if (c.access.empty() || now_seconds() + 60 >= c.expiry) refresh_access(c);
 			return c.access;
 		}
 
 		// GET/PUT/DELETE on /ws/2; throws on failure, returns the parsed JSON (or null).
-		json api(context& c, const char* method, const std::string& path)
+		// interactive: a click, which waits for no sync (see the gate).
+		json api(context& c, const char* method, const std::string& path, bool interactive = false)
 		{
 			std::string url = c.root + "/ws/2" + path + (path.find('?') == std::string::npos ? "?" : "&") + "fmt=json";
 			for (int attempt = 0;; ++attempt)
 			{
-				std::string headers = "Accept: application/json\r\nAuthorization: Bearer " + access_token(c) + "\r\n";
-				response r = mb_http(method, url, headers, {});
+				std::string token = access_token(c);
+				std::string headers = "Accept: application/json\r\nAuthorization: Bearer " + token + "\r\n";
+				response r = mb_http(method, url, headers, {}, interactive);
 				if (r.status == 401 && attempt == 0)
 				{
-					c.expiry = 0;
+					// renew once, however many workers got the 401 with this token
+					std::lock_guard<std::mutex> lock(token_mutex);
+					if (c.access == token) c.expiry = 0;
 					continue;
 				}
 				if (r.status < 200 || r.status >= 300) throw std::runtime_error(error_text(r));
@@ -596,7 +731,7 @@ namespace lbz::mb
 					if (refresh.empty()) throw std::runtime_error("MusicBrainz did not return a refresh token");
 					int64_t expiry = now_seconds() + (j["expires_in"].is_number_integer() ? j["expires_in"].get<int64_t>() : 3600);
 
-					response r = mb_http("GET", c.root + "/oauth2/userinfo", "Accept: application/json\r\nAuthorization: Bearer " + access + "\r\n", {});
+					response r = mb_http("GET", c.root + "/oauth2/userinfo", "Accept: application/json\r\nAuthorization: Bearer " + access + "\r\n", {}, true);
 					json u = json::parse(r.body, nullptr, false);
 					if (r.status != 200 || !u.is_object() || !u["sub"].is_string()) throw std::runtime_error("could not read the account name: " + error_text(r));
 					std::string user = u["sub"].get<std::string>();
@@ -704,12 +839,20 @@ namespace lbz::mb
 						if (r["collections"].size() < 100) break;
 					}
 
-					for (auto& coll : list)
+					// Every collection's pages, several at once (the gate paces their starts): first each
+					// collection's first page, which gives its size, then the rest.
+					struct page
 					{
-						const std::string key = coll.type + "s";
-						for (int offset = 0;; offset += 100)
+						size_t coll;
+						int offset;
+						std::vector<item> items;
+						size_t total = 0;
+					};
+					auto fetch = [&c, &list](page& p)
 						{
-							json r = api(c, "GET", "/" + coll.type + "?collection=" + coll.id + "&inc=artist-credits&limit=100&offset=" + std::to_string(offset));
+							const collection& coll = list[p.coll];
+							const std::string key = coll.type + "s";
+							json r = api(c, "GET", "/" + coll.type + "?collection=" + coll.id + "&inc=artist-credits&limit=100&offset=" + std::to_string(p.offset));
 							if (!r.is_object() || !r[key].is_array()) throw std::runtime_error("unexpected response from MusicBrainz for " + coll.name);
 							for (const auto& x : r[key])
 							{
@@ -721,12 +864,19 @@ namespace lbz::mb
 										if (ac["name"].is_string()) it.artist += ac["name"].get<std::string>();
 										if (ac["joinphrase"].is_string()) it.artist += ac["joinphrase"].get<std::string>();
 									}
-								coll.items.push_back(std::move(it));
+								p.items.push_back(std::move(it));
 							}
-							size_t total = r[coll.type + "-count"].is_number_integer() ? r[coll.type + "-count"].get<size_t>() : 0;
-							if (r[key].empty() || (size_t)offset + 100 >= total) break;
-						}
-					}
+							p.total = r[coll.type + "-count"].is_number_integer() ? r[coll.type + "-count"].get<size_t>() : 0;
+						};
+					std::vector<page> first, rest;
+					for (size_t i = 0; i < list.size(); ++i) first.push_back({ i, 0 });
+					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
+					for (const auto& p : first)
+						for (size_t offset = 100; offset < p.total; offset += 100) rest.push_back({ p.coll, (int)offset });
+					run_parallel(rest.size(), [&](size_t i) { fetch(rest[i]); });
+					for (auto* pages : { &first, &rest })
+						for (auto& p : *pages)
+							for (auto& it : p.items) list[p.coll].items.push_back(std::move(it));
 
 					size_t n = list.size(), items = 0;
 					for (const auto& x : list) items += x.items.size();
@@ -777,7 +927,7 @@ namespace lbz::mb
 							std::vector<item> batch(items.begin() + i, items.begin() + (std::min)(items.size(), i + 100));
 							std::string list;
 							for (const auto& b : batch) list += (list.empty() ? "" : ";") + b.mbid;
-							api(c, add ? "PUT" : "DELETE", "/collection/" + id + "/" + type + "s/" + list + "?client=" + url_encode(std::string("BrainzLink-") + component_version));
+							api(c, add ? "PUT" : "DELETE", "/collection/" + id + "/" + type + "s/" + list + "?client=" + url_encode(std::string("BrainzLink-") + component_version), true);
 							if (add) store.add(id, batch);
 							else
 							{
