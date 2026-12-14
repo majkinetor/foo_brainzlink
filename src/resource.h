@@ -41,3 +41,4 @@
 #define IDC_MB_PANEL_STATUS                     1037
 #define IDC_MB_LIST_COLLECTIONS                 1038
 #define IDC_MB_LIST_ITEMS                       1039
+#define IDC_MB_CODE_LABEL                       1040

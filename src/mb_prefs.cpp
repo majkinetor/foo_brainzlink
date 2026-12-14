@@ -25,7 +25,6 @@ namespace lbz::mb
 			COMMAND_HANDLER_EX(IDC_MB_SYNC_STARTUP, BN_CLICKED, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CODE, EN_CHANGE, OnCodeChanged)
 			COMMAND_HANDLER_EX(IDC_MB_SIGN_IN, BN_CLICKED, OnSignIn)
-			COMMAND_HANDLER_EX(IDC_MB_SIGN_OUT, BN_CLICKED, OnSignOut)
 			COMMAND_HANDLER_EX(IDC_MB_SUBMIT_CODE, BN_CLICKED, OnSubmitCode)
 			COMMAND_HANDLER_EX(IDC_MB_SYNC_NOW, BN_CLICKED, OnSyncNow)
 		END_MSG_MAP()
@@ -134,9 +133,14 @@ namespace lbz::mb
 			const bool in = signed_in();
 			std::string account = in ? "Signed in to " + root() + " as " + user_name() : "Not signed in to " + root();
 			pfc::setWindowText(GetDlgItem(IDC_MB_ACCOUNT), account.c_str());
-			GetDlgItem(IDC_MB_SIGN_OUT).EnableWindow(in);
 			GetDlgItem(IDC_MB_SYNC_NOW).EnableWindow(in && !is_syncing());
-			GetDlgItem(IDC_MB_SIGN_IN).EnableWindow(!m_busy);
+			// One button: Sign in... while signed out, Sign out while signed in.
+			CWindow sign = GetDlgItem(IDC_MB_SIGN_IN);
+			pfc::setWindowText(sign, in ? "Sign out" : "Sign in...");
+			sign.EnableWindow(!m_busy);
+			// The code row is for signing in: hidden while signed in.
+			const int code_row = in ? SW_HIDE : SW_SHOW;
+			for (int id : { IDC_MB_CODE_LABEL, IDC_MB_CODE, IDC_MB_SUBMIT_CODE }) GetDlgItem(id).ShowWindow(code_row);
 			m_code.EnableWindow(m_waiting_code && !m_busy);
 			GetDlgItem(IDC_MB_SUBMIT_CODE).EnableWindow(m_waiting_code && !m_busy && m_code.GetWindowTextLength() > 0);
 		}
@@ -159,6 +163,11 @@ namespace lbz::mb
 
 		void OnSignIn(UINT, int, CWindow)
 		{
+			if (signed_in())
+			{
+				OnSignOut(0, 0, {});
+				return;
+			}
 			// The sign-in goes to the server shown, so keep what is entered.
 			if (has_changed())
 			{

@@ -63,9 +63,8 @@ BEGIN
     LTEXT           "", IDC_MB_CLIENT_NOTE, 66, 67, 258, 18
     GROUPBOX        "Account", IDC_STATIC, 4, 88, 324, 74
     LTEXT           "Not signed in", IDC_MB_ACCOUNT, 12, 101, 200, 8
-    PUSHBUTTON      "Sign in...", IDC_MB_SIGN_IN, 216, 98, 52, 14
-    PUSHBUTTON      "Sign out", IDC_MB_SIGN_OUT, 272, 98, 50, 14
-    LTEXT           "Code:", IDC_STATIC, 12, 120, 50, 8
+    PUSHBUTTON      "Sign in...", IDC_MB_SIGN_IN, 220, 98, 102, 14
+    LTEXT           "Code:", IDC_MB_CODE_LABEL, 12, 120, 50, 8
     EDITTEXT        IDC_MB_CODE, 66, 118, 150, 12, ES_AUTOHSCROLL
     PUSHBUTTON      "Finish sign-in", IDC_MB_SUBMIT_CODE, 220, 117, 102, 14
     LTEXT           "", IDC_MB_SIGN_STATUS, 12, 136, 310, 20
