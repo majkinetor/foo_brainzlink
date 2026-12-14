@@ -500,7 +500,7 @@ namespace lbz::mb
 					wnd.GetWindowRect(&r);
 					pt = r.TopLeft();
 				}
-				enum { cmd_play = 1, cmd_send, cmd_open, cmd_sync, cmd_delete, cmd_item_play, cmd_item_open, cmd_item_remove };
+				enum { cmd_play = 1, cmd_send, cmd_open, cmd_sync, cmd_sync_new, cmd_delete, cmd_item_play, cmd_item_open, cmd_item_remove };
 				HMENU hmenu = CreatePopupMenu();
 				auto append = [hmenu](UINT flags, UINT_PTR id, const wchar_t* text) { AppendMenuW(hmenu, flags, id, text); };
 				const UINT has_local = GetDlgItem(IDC_MB_PANEL_PLAY).IsWindowEnabled() ? 0 : MF_GRAYED;
@@ -511,6 +511,7 @@ namespace lbz::mb
 					append(MF_SEPARATOR, 0, nullptr);
 					append(MF_STRING, cmd_open, L"Open on MusicBrainz");
 					append(MF_STRING | (signed_in() && !is_syncing() ? 0 : MF_GRAYED), cmd_sync, L"Sync");
+					append(MF_STRING | (signed_in() && !is_syncing() ? 0 : MF_GRAYED), cmd_sync_new, L"Sync new collections");
 					append(MF_STRING, cmd_delete, L"Delete...");
 				}
 				else
@@ -534,6 +535,7 @@ namespace lbz::mb
 				case cmd_send: play(false); break;
 				case cmd_open: open_entity("collection", id); break;
 				case cmd_sync: sync(true); break;
+				case cmd_sync_new: sync(true, true); break;
 				case cmd_delete: delete_collection(id); break;
 				case cmd_item_play: activate_item(m_items.GetNextItem(-1, LVNI_SELECTED)); break;
 				case cmd_item_open:

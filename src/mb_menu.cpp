@@ -137,13 +137,13 @@ namespace lbz::mb
 	class mb_main_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_sync, cmd_seed, cmd_log, cmd_count };
+		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_sync, cmd_sync_new, cmd_seed, cmd_log, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
 		GUID get_command(t_uint32 index) override
 		{
-			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_sync, guids::main_seed, guids::main_log };
+			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_sync, guids::main_sync_new, guids::main_seed, guids::main_log };
 			if (index >= cmd_count) uBugCheck();
 			return ids[index];
 		}
@@ -152,7 +152,7 @@ namespace lbz::mb
 
 		void get_name(t_uint32 index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Sync collections", "Add release to MusicBrainz from playlist...", "Log" };
+			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Sync collections", "Sync new collections", "Add release to MusicBrainz from playlist...", "Log" };
 			out = names[index];
 		}
 
@@ -160,6 +160,7 @@ namespace lbz::mb
 		{
 			if (index < e_count) out = PFC_string_formatter() << "Open the playing track's " << entities[index].label << " on MusicBrainz (the selection when nothing plays).";
 			else if (index == cmd_sync) out = "Download your MusicBrainz recording and release collections.";
+			else if (index == cmd_sync_new) out = "Download only the collections not synced yet; the synced ones keep their items.";
 			else if (index == cmd_seed) out = "Open the MusicBrainz release editor pre-filled from the tracks of the active playlist.";
 			else out = "Show what BrainzLink's MusicBrainz features did: sign-in, sync, requests and collection changes.";
 			return true;
@@ -169,7 +170,7 @@ namespace lbz::mb
 		{
 			flags = 0;
 			get_name(index, out);
-			if (index == cmd_sync && (!signed_in() || is_syncing())) flags |= flag_disabled;
+			if ((index == cmd_sync || index == cmd_sync_new) && (!signed_in() || is_syncing())) flags |= flag_disabled;
 			return true;
 		}
 
@@ -177,6 +178,7 @@ namespace lbz::mb
 		{
 			if (index < e_count) open_tracks(playing_or_selected(), (entity)index);
 			else if (index == cmd_sync) sync(true);
+			else if (index == cmd_sync_new) sync(true, true);
 			else if (index == cmd_seed) seed_release(active_playlist());
 			else show_log();
 		}
@@ -198,20 +200,20 @@ namespace lbz::mb
 	class mb_context_static : public contextmenu_item_simple
 	{
 	public:
-		enum { i_recording, i_release, i_release_group, i_artist, i_seed, i_sync, i_count };
+		enum { i_recording, i_release, i_release_group, i_artist, i_seed, i_sync, i_sync_new, i_count };
 
 		GUID get_parent() override { return context_group; }
 		unsigned get_num_items() override { return i_count; }
 
 		void get_item_name(unsigned index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Add release to MusicBrainz...", "Sync collections" };
+			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Add release to MusicBrainz...", "Sync collections", "Sync new collections" };
 			out = names[index];
 		}
 
 		GUID get_item_guid(unsigned index) override
 		{
-			static const GUID ids[] = { guids::ctx_open_recording, guids::ctx_open_release, guids::ctx_open_release_group, guids::ctx_open_artist, guids::ctx_seed, guids::ctx_sync };
+			static const GUID ids[] = { guids::ctx_open_recording, guids::ctx_open_release, guids::ctx_open_release_group, guids::ctx_open_artist, guids::ctx_seed, guids::ctx_sync, guids::ctx_sync_new };
 			return ids[index];
 		}
 
@@ -221,6 +223,7 @@ namespace lbz::mb
 		{
 			if (index < e_count) out = PFC_string_formatter() << "Open the " << entities[index].label << " of the selected tracks on MusicBrainz, or a search when the MBID tag is missing.";
 			else if (index == i_seed) out = "Open the MusicBrainz release editor pre-filled from the selected tracks of one album.";
+			else if (index == i_sync_new) out = "Download only the collections not synced yet; the synced ones keep their items.";
 			else out = "Download your MusicBrainz recording and release collections.";
 			return true;
 		}
@@ -229,7 +232,7 @@ namespace lbz::mb
 		{
 			flags = 0;
 			get_item_name(index, out);
-			if (index == i_sync && (!signed_in() || is_syncing())) flags |= FLAG_DISABLED_GRAYED;
+			if ((index == i_sync || index == i_sync_new) && (!signed_in() || is_syncing())) flags |= FLAG_DISABLED_GRAYED;
 			return true;
 		}
 
@@ -237,7 +240,7 @@ namespace lbz::mb
 		{
 			if (index < e_count) open_tracks(data, (entity)index);
 			else if (index == i_seed) seed_release(data);
-			else sync(true);
+			else sync(true, index == i_sync_new);
 		}
 	};
 

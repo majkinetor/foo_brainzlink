@@ -6,6 +6,7 @@
 #include <chrono>
 #include <exception>
 #include <functional>
+#include <map>
 #include <mutex>
 #include <set>
 #include <thread>
@@ -865,7 +866,7 @@ namespace lbz::mb
 		return store.names_for(recording, release);
 	}
 
-	void sync(bool interactive)
+	void sync(bool interactive, bool only_new)
 	{
 		if (!signed_in())
 		{
@@ -882,9 +883,13 @@ namespace lbz::mb
 		notify_views();
 		context c = make_context();
 		std::string user = user_name();
+		// What a sync of new collections keeps: the cached collections of this account, by id.
+		std::map<std::string, collection> cached;
+		if (only_new)
+			for (auto& x : collections()) cached.emplace(x.id, std::move(x));
 
-		log_line("Sync started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
-		std::thread([c, user, interactive]() mutable
+		log_line(std::string(only_new ? "Sync of new collections" : "Sync") + " started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
+		std::thread([c, user, interactive, only_new, cached = std::move(cached)]() mutable
 			{
 				std::string error;
 				const auto t0 = gate::clock::now();
@@ -899,7 +904,11 @@ namespace lbz::mb
 						{
 							if (!x["id"].is_string() || !x["name"].is_string() || !x["entity-type"].is_string()) continue;
 							std::string type = x["entity-type"].get<std::string>();
-							if (type != "recording" && type != "release") continue;
+							if (type != "recording" && type != "release")
+							{
+								log_line("Skipped " + x["name"].get<std::string>() + ": a collection of " + type + "s (only recordings and releases are supported)");
+								continue;
+							}
 							list.push_back({ x["id"].get<std::string>(), x["name"].get<std::string>(), type, {} });
 						}
 						if (r["collections"].size() < 100) break;
@@ -941,7 +950,18 @@ namespace lbz::mb
 							p.total = r[coll.type + "-count"].is_number_integer() ? r[coll.type + "-count"].get<size_t>() : 0;
 						};
 					std::vector<page> first, rest;
-					for (size_t i = 0; i < list.size(); ++i) first.push_back({ i, 0 });
+					size_t kept = 0;
+					for (size_t i = 0; i < list.size(); ++i)
+					{
+						auto old = cached.find(list[i].id);
+						if (old != cached.end())
+						{
+							list[i].items = std::move(old->second.items);
+							++kept;
+						}
+						else first.push_back({ i, 0 });
+					}
+					if (only_new) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + " new one(s)");
 					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
 					for (const auto& p : first)
 						log_line(list[p.coll].name + ": " + std::to_string(p.total) + " " + list[p.coll].type + "(s), " + std::to_string((p.total + 99) / 100) + " page(s)");
@@ -954,6 +974,12 @@ namespace lbz::mb
 
 					size_t n = list.size(), items = 0;
 					for (const auto& x : list) items += x.items.size();
+					size_t new_items = 0;
+					for (const auto& p : first) new_items += p.total;
+					// what the popup and the preferences say
+					const std::string what = only_new
+						? std::to_string(first.size()) + " new collection(s) with " + std::to_string(new_items) + " item(s); " + std::to_string(kept) + " already synced kept as they were"
+						: std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s)";
 					// How much of each collection the Media Library has (the index is main thread only).
 					fb2k::inMainThread([list]()
 						{
@@ -965,13 +991,13 @@ namespace lbz::mb
 							}
 						});
 					store.replace(std::move(list), c.root, user);
-					set_sync_result("Synced " + std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s).");
+					set_sync_result("Synced " + what + ".");
 					log_line("Synced " + std::to_string(n) + " collection(s) with " + std::to_string(items) + " item(s) for " + user + " in " + std::to_string(ms_since(t0) / 1000) + " s", true);
 					if (interactive)
 					{
-						fb2k::inMainThread([n, items, user]()
+						fb2k::inMainThread([what, user]()
 							{
-								popup_message::g_show((std::string("Synced ") + std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s) for " + user + ".").c_str(),
+								popup_message::g_show(("Synced " + what + " for " + user + ".").c_str(),
 									(std::string(component_name) + " - collections").c_str());
 							});
 					}

@@ -96,6 +96,9 @@ Sign in first in the [preferences](#musicbrainz-preferences). Recording and rele
 | Add to collection > name   | Adds the selected tracks' recordings or releases |
 | Remove from collection > … | Lists only collections holding a selected track  |
 | Sync collections           | Downloads your collections and what they hold    |
+| Sync new collections       | Downloads only the collections not synced yet    |
+
+Only recording and release collections are synced; the log names the others it skips.
 
 Show the collections of a track in a playlist column or the status bar with `%mb_collections%`, e.g. `EH Player, Nice tracks`.
 
@@ -107,8 +110,8 @@ Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Col
 - **Search**: shows the collections whose name or items match all the words typed, and in the selected one the matching items (all of them when its name matches). Case is ignored.
 - **Sort**: click a column header to sort ascending, again for descending, a third time for the MusicBrainz order. The sort is kept.
 - **Play** or double-click a collection: fills its own playlist, `MB: <collection name>`, with the local tracks and plays it. Double-click an item to start there, or a missing one to open it on MusicBrainz.
-- Right-click a collection: `Play`, `Send to playlist`, `Open on MusicBrainz`, `Sync`, `Delete...`. Right-click an item: `Play`, `Open on MusicBrainz`, `Remove from collection`.
-- `New...` and `Delete...` open the MusicBrainz website, where collections are created and deleted; sync afterwards.
+- Right-click a collection: `Play`, `Send to playlist`, `Open on MusicBrainz`, `Sync`, `Sync new collections`, `Delete...`. Right-click an item: `Play`, `Open on MusicBrainz`, `Remove from collection`.
+- `New...` and `Delete...` open the MusicBrainz website, where collections are created and deleted; sync afterwards (`Sync new collections` fetches just the new one).
 
 ### Add release to MusicBrainz
 
