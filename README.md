@@ -44,8 +44,8 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 | Setting                     | Does                                                                                                 |
 | --------------------------- | ---------------------------------------------------------------------------------------------------- |
 | Server                      | `musicbrainz.org`, `beta.musicbrainz.org`, `test.musicbrainz.org (sandbox)` or `Custom`              |
-| Custom URL                  | The server for `Custom`                                                                              |
-| Client ID, Client secret    | Empty for the listed servers; `Custom` needs an installed application you register on it             |
+| Custom URL                  | The server for `Custom`; shown only for `Custom`                                                     |
+| Client ID, Client secret    | Shown only for `Custom`: an installed application you register on that server                        |
 | Sign in... / Finish sign-in | Opens the MusicBrainz authorize page; paste the code it shows and click `Finish sign-in`             |
 | Sign out                    | Same button once signed in: forgets the account and its cached collections; the code row shows again |
 | Sync collections at startup | Syncs collections when foobar2000 starts                                                             |

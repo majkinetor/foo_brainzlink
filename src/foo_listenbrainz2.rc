@@ -54,14 +54,14 @@ FONT 8, "MS Shell Dlg 2", 400, 0, 0x0
 BEGIN
     LTEXT           "Server:", IDC_STATIC, 4, 6, 60, 8
     COMBOBOX        IDC_MB_SERVER, 66, 4, 150, 80, CBS_DROPDOWNLIST | WS_VSCROLL | WS_TABSTOP
-    LTEXT           "Custom URL:", IDC_STATIC, 4, 22, 60, 8
+    LTEXT           "Custom URL:", IDC_MB_CUSTOM_URL_LABEL, 4, 22, 60, 8
     EDITTEXT        IDC_MB_CUSTOM_URL, 66, 20, 258, 12, ES_AUTOHSCROLL
-    LTEXT           "Client ID:", IDC_STATIC, 4, 38, 60, 8
+    LTEXT           "Client ID:", IDC_MB_CLIENT_ID_LABEL, 4, 38, 60, 8
     EDITTEXT        IDC_MB_CLIENT_ID, 66, 36, 258, 12, ES_AUTOHSCROLL
-    LTEXT           "Client secret:", IDC_STATIC, 4, 54, 60, 8
+    LTEXT           "Client secret:", IDC_MB_CLIENT_SECRET_LABEL, 4, 54, 60, 8
     EDITTEXT        IDC_MB_CLIENT_SECRET, 66, 52, 258, 12, ES_AUTOHSCROLL | ES_PASSWORD
     LTEXT           "", IDC_MB_CLIENT_NOTE, 66, 67, 258, 18
-    GROUPBOX        "Account", IDC_STATIC, 4, 88, 324, 74
+    GROUPBOX        "Account", IDC_MB_ACCOUNT_GROUP, 4, 88, 324, 74
     LTEXT           "Not signed in", IDC_MB_ACCOUNT, 12, 101, 200, 8
     PUSHBUTTON      "Sign in...", IDC_MB_SIGN_IN, 220, 98, 102, 14
     LTEXT           "Code:", IDC_MB_CODE_LABEL, 12, 120, 50, 8

@@ -2,6 +2,7 @@
 #include "musicbrainz.h"
 #include "foobar2000/SDK/coreDarkMode.h"
 #include <memory>
+#include <vector>
 
 // Preferences page Tools > BrainzLink > MusicBrainz: server, OAuth client, sign-in, startup sync.
 namespace lbz::mb
@@ -45,6 +46,21 @@ namespace lbz::mb
 			m_code.SetCueBannerText(L"Paste the code from MusicBrainz");
 			m_sync_startup = GetDlgItem(IDC_MB_SYNC_STARTUP);
 			m_sync_startup.SetCheck(prefs::sync_startup.get_value());
+
+			// Where each control sits with the Custom rows shown; without them, the rest moves up.
+			for (CWindow w = GetWindow(GW_CHILD); w; w = w.GetWindow(GW_HWNDNEXT))
+			{
+				CRect rc;
+				w.GetWindowRect(&rc);
+				ScreenToClient(&rc);
+				m_layout.emplace_back(w, rc);
+			}
+			CRect custom_rc, group_rc;
+			GetDlgItem(IDC_MB_CUSTOM_URL).GetWindowRect(&custom_rc);
+			GetDlgItem(IDC_MB_ACCOUNT_GROUP).GetWindowRect(&group_rc);
+			m_custom_height = group_rc.top - custom_rc.top;
+			ScreenToClient(&group_rc);
+			m_below_top = group_rc.top;
 
 			m_hooks.AddDialogWithControls(*this);
 			register_view(m_hWnd);
@@ -122,13 +138,15 @@ namespace lbz::mb
 		void update()
 		{
 			const int kind = selected_server();
-			m_custom.EnableWindow(kind == server_custom);
-			const bool builtin = has_builtin_client(kind);
-			m_client_id.SetCueBannerText(builtin ? L"Built-in" : L"Required: register an application on this server");
-			m_client_secret.SetCueBannerText(builtin ? L"Built-in" : L"Required");
-			pfc::setWindowText(GetDlgItem(IDC_MB_CLIENT_NOTE), builtin
-				? "Leave empty to use BrainzLink's own application. A custom server needs an application you register at <server>/account/applications (type: installed application)."
-				: "Register an installed application at <server>/account/applications and enter its client ID and secret.");
+			// The listed servers use BrainzLink's own application: only Custom shows its URL and client.
+			const bool custom = kind == server_custom;
+			for (int id : { IDC_MB_CUSTOM_URL_LABEL, IDC_MB_CUSTOM_URL, IDC_MB_CLIENT_ID_LABEL, IDC_MB_CLIENT_ID, IDC_MB_CLIENT_SECRET_LABEL, IDC_MB_CLIENT_SECRET, IDC_MB_CLIENT_NOTE })
+				GetDlgItem(id).ShowWindow(custom ? SW_SHOW : SW_HIDE);
+			for (const auto& [w, rc] : m_layout)
+				if (rc.top >= m_below_top) w.SetWindowPos(nullptr, rc.left, rc.top - (custom ? 0 : m_custom_height), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+			m_client_id.SetCueBannerText(L"Required");
+			m_client_secret.SetCueBannerText(L"Required");
+			pfc::setWindowText(GetDlgItem(IDC_MB_CLIENT_NOTE), "Register an installed application at <server>/account/applications and enter its client ID and secret.");
 
 			const bool in = signed_in();
 			std::string account = in ? "Signed in to " + root() + " as " + user_name() : "Not signed in to " + root();
@@ -229,6 +247,8 @@ namespace lbz::mb
 		CEdit m_custom, m_client_id, m_client_secret, m_code;
 		CCheckBox m_sync_startup;
 		bool m_waiting_code = false, m_busy = false, m_sync_shown = false;
+		std::vector<std::pair<CWindow, CRect>> m_layout;
+		int m_custom_height = 0, m_below_top = 0;
 		std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;

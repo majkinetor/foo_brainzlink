@@ -42,3 +42,7 @@
 #define IDC_MB_LIST_COLLECTIONS                 1038
 #define IDC_MB_LIST_ITEMS                       1039
 #define IDC_MB_CODE_LABEL                       1040
+#define IDC_MB_CUSTOM_URL_LABEL                 1041
+#define IDC_MB_CLIENT_ID_LABEL                  1042
+#define IDC_MB_CLIENT_SECRET_LABEL              1043
+#define IDC_MB_ACCOUNT_GROUP                    1044
