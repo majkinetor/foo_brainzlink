@@ -17,6 +17,7 @@ namespace lbz::mb
 		BEGIN_MSG_MAP_EX(mb_preferences_instance)
 			MSG_WM_INITDIALOG(OnInitDialog)
 			MSG_WM_DESTROY(OnDestroy)
+			MESSAGE_HANDLER_EX(WM_MB_CHANGED, OnMbChanged)
 			COMMAND_HANDLER_EX(IDC_MB_SERVER, CBN_SELCHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CUSTOM_URL, EN_CHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CLIENT_ID, EN_CHANGE, OnChanged)
@@ -47,13 +48,30 @@ namespace lbz::mb
 			m_sync_startup.SetCheck(prefs::sync_startup.get_value());
 
 			m_hooks.AddDialogWithControls(*this);
+			register_view(m_hWnd);
 			update();
 			return FALSE;
 		}
 
 		void OnDestroy()
 		{
+			unregister_view(m_hWnd);
 			*m_alive = false;
+		}
+
+		// Sync started or ended, or the account changed: show where it stands.
+		LRESULT OnMbChanged(UINT, WPARAM, LPARAM)
+		{
+			if (m_busy || m_waiting_code) return 0;
+			if (is_syncing()) status("Syncing collections...");
+			else if (m_sync_shown)
+			{
+				std::string result = last_sync_result();
+				if (!result.empty()) status(result.c_str());
+			}
+			m_sync_shown = is_syncing() || m_sync_shown;
+			update();
+			return 0;
 		}
 
 		uint32_t get_state() override
@@ -117,7 +135,7 @@ namespace lbz::mb
 			std::string account = in ? "Signed in to " + root() + " as " + user_name() : "Not signed in to " + root();
 			pfc::setWindowText(GetDlgItem(IDC_MB_ACCOUNT), account.c_str());
 			GetDlgItem(IDC_MB_SIGN_OUT).EnableWindow(in);
-			GetDlgItem(IDC_MB_SYNC_NOW).EnableWindow(in);
+			GetDlgItem(IDC_MB_SYNC_NOW).EnableWindow(in && !is_syncing());
 			GetDlgItem(IDC_MB_SIGN_IN).EnableWindow(!m_busy);
 			m_code.EnableWindow(m_waiting_code && !m_busy);
 			GetDlgItem(IDC_MB_SUBMIT_CODE).EnableWindow(m_waiting_code && !m_busy && m_code.GetWindowTextLength() > 0);
@@ -178,6 +196,7 @@ namespace lbz::mb
 						m_waiting_code = false;
 						pfc::setWindowText(m_code, "");
 						status("Signed in. Syncing collections...");
+						m_sync_shown = true;
 					}
 					else status(("Sign-in failed: " + error).c_str());
 					update();
@@ -193,13 +212,14 @@ namespace lbz::mb
 
 		void OnSyncNow(UINT, int, CWindow)
 		{
-			sync(true);
+			m_sync_shown = true;
+			sync(false);
 		}
 
 		CComboBox m_server;
 		CEdit m_custom, m_client_id, m_client_secret, m_code;
 		CCheckBox m_sync_startup;
-		bool m_waiting_code = false, m_busy = false;
+		bool m_waiting_code = false, m_busy = false, m_sync_shown = false;
 		std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;

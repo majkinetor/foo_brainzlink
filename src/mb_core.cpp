@@ -70,6 +70,7 @@ namespace lbz::mb
 		struct response
 		{
 			int status = 0;
+			int retry_after = 0; // seconds, from a Retry-After header
 			std::string body;
 		};
 
@@ -127,6 +128,9 @@ namespace lbz::mb
 			DWORD status = 0, size = sizeof(status);
 			WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX, &status, &size, WINHTTP_NO_HEADER_INDEX);
 			r.status = (int)status;
+			wchar_t retry[32] = {};
+			DWORD retry_size = sizeof(retry);
+			if (WinHttpQueryHeaders(request, WINHTTP_QUERY_RETRY_AFTER, WINHTTP_HEADER_NAME_BY_INDEX, retry, &retry_size, WINHTTP_NO_HEADER_INDEX)) r.retry_after = _wtoi(retry);
 			for (;;)
 			{
 				DWORD avail = 0;
@@ -140,7 +144,9 @@ namespace lbz::mb
 			return r;
 		}
 
-		// MusicBrainz allows about one request per second; all requests go through here.
+		// MusicBrainz allows about one request per second per IP address, shared with the browser and
+		// other tools on the same connection; all requests go through here. A 503 (rate limit or busy
+		// server) waits for Retry-After, else backs off 2, 4, 8, 16, 30 s, before giving up.
 		std::mutex net_mutex;
 		std::chrono::steady_clock::time_point last_request;
 
@@ -148,15 +154,18 @@ namespace lbz::mb
 		{
 			std::lock_guard<std::mutex> lock(net_mutex);
 			response r;
-			for (int attempt = 0; attempt < 3; ++attempt)
+			int backoff = 2;
+			for (int attempt = 0; attempt < 6; ++attempt)
 			{
 				auto next = last_request + std::chrono::milliseconds(1100);
 				auto now = std::chrono::steady_clock::now();
 				if (next > now) std::this_thread::sleep_for(next - now);
 				r = http(method, url, headers, body);
 				last_request = std::chrono::steady_clock::now();
-				if (r.status != 503) break;
-				std::this_thread::sleep_for(std::chrono::seconds(2));
+				if (r.status != 503 || attempt == 5) break;
+				int wait = r.retry_after > 0 ? (std::min)(r.retry_after, 60) : backoff;
+				backoff = (std::min)(backoff * 2, 30);
+				std::this_thread::sleep_for(std::chrono::seconds(wait));
 			}
 			return r;
 		}
@@ -414,6 +423,14 @@ namespace lbz::mb
 		store_t store(guids::store);
 
 		std::atomic<bool> syncing{ false };
+		std::mutex sync_result_mutex;
+		std::string sync_result; // the last sync's outcome, for the preferences page
+
+		void set_sync_result(const std::string& text)
+		{
+			std::lock_guard<std::mutex> lock(sync_result_mutex);
+			sync_result = text;
+		}
 
 		// ---- views and redraw -------------------------------------------------
 
@@ -640,6 +657,12 @@ namespace lbz::mb
 		return syncing.load();
 	}
 
+	std::string last_sync_result()
+	{
+		std::lock_guard<std::mutex> lock(sync_result_mutex);
+		return sync_result;
+	}
+
 	std::vector<std::string> names_for(const char* recording, const char* release)
 	{
 		return store.names_for(recording, release);
@@ -708,6 +731,7 @@ namespace lbz::mb
 					size_t n = list.size(), items = 0;
 					for (const auto& x : list) items += x.items.size();
 					store.replace(std::move(list), c.root, user);
+					set_sync_result("Synced " + std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s).");
 					spam(PFC_string_formatter() << "Synced " << n << " MusicBrainz collection(s) with " << items << " item(s) for " << user.c_str());
 					if (interactive)
 					{
@@ -722,6 +746,7 @@ namespace lbz::mb
 				{
 					error = e.what();
 				}
+				if (!error.empty()) set_sync_result("Sync failed: " + error);
 				syncing = false;
 				changed();
 				if (!error.empty())

@@ -90,6 +90,8 @@ namespace lbz::mb
 	bool has_synced();
 	bool is_syncing();
 	void sync(bool interactive);
+	// The last sync's outcome ("Synced ..." or "Sync failed: ..."), empty before the first one.
+	std::string last_sync_result();
 	// Names of the collections holding the recording or the release, each once.
 	std::vector<std::string> names_for(const char* recording, const char* release);
 

@@ -49,7 +49,7 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 | Sign in... / Finish sign-in | Opens the MusicBrainz authorize page; paste the code it shows and click `Finish sign-in`     |
 | Sign out                    | Forgets the account and its cached collections                                               |
 | Sync collections at startup | Syncs collections when foobar2000 starts                                                     |
-| Sync now                    | Syncs collections                                                                            |
+| Sync now                    | Syncs collections and shows the result below the buttons                                     |
 
 ## Love and hate
 
@@ -126,6 +126,7 @@ Also sent when present: album artist, album, date, track/disc numbers and totals
 ## Notes
 
 - MusicBrainz is asked at most about once a second, so syncing large collections takes a while.
+- The limit is per IP address, so a browser or tool busy on MusicBrainz at the same time can make it answer "busy". BrainzLink then waits and retries for about a minute before it reports the error.
 
 - Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2)
 - License: [MIT](LICENSE.txt)
