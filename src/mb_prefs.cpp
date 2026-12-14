@@ -110,7 +110,7 @@ namespace lbz::mb
 			m_client_id.SetCueBannerText(builtin ? L"Built-in" : L"Required: register an application on this server");
 			m_client_secret.SetCueBannerText(builtin ? L"Built-in" : L"Required");
 			pfc::setWindowText(GetDlgItem(IDC_MB_CLIENT_NOTE), builtin
-				? "Leave empty to use BrainzLink's own application. Other servers need an application you register at <server>/account/applications (type: installed application)."
+				? "Leave empty to use BrainzLink's own application. A custom server needs an application you register at <server>/account/applications (type: installed application)."
 				: "Register an installed application at <server>/account/applications and enter its client ID and secret.");
 
 			const bool in = signed_in();

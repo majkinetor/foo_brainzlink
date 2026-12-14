@@ -33,10 +33,12 @@ namespace lbz::mb
 
 	namespace
 	{
-		// Registered on musicbrainz.org as an installed application; also valid on beta.musicbrainz.org,
-		// which shares its database. Installed-application secrets are not confidential.
+		// BrainzLink's installed applications. The musicbrainz.org one also works on beta.musicbrainz.org,
+		// which shares its database; test.musicbrainz.org has its own. Installed-application secrets are not confidential.
 		static constexpr const char* builtin_client_id = "18sTsymwYNjSOM9xkYZ4T77GE8T02fYHgzJwvSsZytI";
 		static constexpr const char* builtin_client_secret = "XYgxal0idsB--RLo0PhfAevuIttE4MTYDlJgF-Jzlp4";
+		static constexpr const char* test_client_id = "Ye-yEzxo8ReibW0f4FhMT_3TbxCGhKSZNcSmOUJe7wY";
+		static constexpr const char* test_client_secret = "ZFATcDDztq2x1iZcoWsoRpPrZL8fzLhiEBGK4TqOspk";
 		static constexpr const char* oob_redirect = "urn:ietf:wg:oauth:2.0:oob";
 
 		// Token state; read and written on the main thread only.
@@ -186,8 +188,8 @@ namespace lbz::mb
 			secret = prefs::client_secret.get_ptr();
 			if (id.empty() && has_builtin_client(kind))
 			{
-				id = builtin_client_id;
-				secret = builtin_client_secret;
+				id = kind == server_test ? test_client_id : builtin_client_id;
+				secret = kind == server_test ? test_client_secret : builtin_client_secret;
 			}
 		}
 
@@ -514,7 +516,7 @@ namespace lbz::mb
 
 	bool has_builtin_client(int kind)
 	{
-		return kind == server_production || kind == server_beta;
+		return kind != server_custom;
 	}
 
 	void open_url(const std::string& url)

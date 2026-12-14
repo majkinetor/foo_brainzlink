@@ -56,7 +56,7 @@ namespace lbz::mb
 	// Site root without a trailing slash, e.g. https://musicbrainz.org
 	std::string root_for(int kind, const char* custom);
 	std::string root();
-	// Built-in OAuth client for musicbrainz.org and beta.musicbrainz.org; other sites need their own.
+	// Built-in OAuth client for musicbrainz.org, beta and test; a custom server needs its own.
 	bool has_builtin_client(int kind);
 
 	void open_url(const std::string& url);
