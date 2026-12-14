@@ -114,6 +114,10 @@ Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Col
 
 The tracks must be of one album. Tracks already tagged with one release offer to open it instead.
 
+### Log
+
+`Playback > MusicBrainz > Log` shows what the MusicBrainz features did, with times: sign-in and token renewal, each sync (collections found, their sizes, how many items are in the Media Library, how long it took), every request to MusicBrainz with its status and duration, waits when the server is busy, the Media Library index and collection changes. `Copy` copies the selection, or everything when nothing is selected. Sign-in, sync results and errors also go to the console.
+
 ## Submission rules
 
 - The track is at least 5 seconds long and has `ARTIST` and `TITLE`
