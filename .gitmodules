@@ -2,3 +2,6 @@
 	path = foobar2000-sdk
 	url = https://github.com/phw/foobar2000-SDK.git
 	branch = main
+[submodule "columns_ui-sdk"]
+	path = columns_ui-sdk
+	url = https://github.com/reupen/columns_ui-sdk.git

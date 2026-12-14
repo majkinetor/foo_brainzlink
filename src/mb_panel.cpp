@@ -1,7 +1,7 @@
 #include "stdafx.h"
 #include "musicbrainz.h"
 #include "foobar2000/SDK/coreDarkMode.h"
-#include "columns_ui-sdk/ui_extension.h"
+#include "../columns_ui-sdk/ui_extension.h" // submodule: v7+ has the 64-bit interface GUIDs
 #include <memory>
 
 // The MusicBrainz collections panel: one dialog, hosted by a Default UI element and a Columns UI panel.
