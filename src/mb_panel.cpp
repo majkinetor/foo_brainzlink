@@ -435,5 +435,19 @@ namespace lbz::mb
 		};
 
 		static uie::window_factory<cui_panel> g_cui_panel;
+
+		// Diagnostic: is the panel among the Columns UI windows that Columns UI enumerates?
+		FB2K_ON_INIT_STAGE([]()
+			{
+				size_t count = 0;
+				bool found = false;
+				uie::window_ptr w;
+				for (service_enum_t<uie::window> e; e.next(w);)
+				{
+					++count;
+					if (w->get_extension_guid() == guids::cui_window) found = true;
+				}
+				spam(PFC_string_formatter() << "Columns UI panel " << (found ? "registered" : "NOT registered") << " (" << count << " Columns UI window(s) in total)");
+			}, init_stages::after_ui_init);
 	}
 }
