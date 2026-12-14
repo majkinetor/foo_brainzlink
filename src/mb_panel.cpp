@@ -2,7 +2,9 @@
 #include "musicbrainz.h"
 #include "foobar2000/SDK/coreDarkMode.h"
 #include "../columns_ui-sdk/ui_extension.h" // submodule: v7+ has the 64-bit interface GUIDs
+#include <algorithm>
 #include <memory>
+#include <vector>
 
 // The MusicBrainz collections panel: one dialog, hosted by a Default UI element and a Columns UI panel.
 namespace lbz::mb
@@ -14,6 +16,76 @@ namespace lbz::mb
 		std::wstring os(const std::string& s)
 		{
 			return std::wstring(pfc::stringcvt::string_os_from_utf8(s.c_str()).get_ptr());
+		}
+
+		std::wstring lower(std::wstring s)
+		{
+			if (!s.empty()) CharLowerBuffW(s.data(), (DWORD)s.size());
+			return s;
+		}
+
+		// Text order as Explorer sorts it: case ignored, numbers by value.
+		int compare_text(const std::wstring& a, const std::wstring& b)
+		{
+			return CompareStringW(LOCALE_USER_DEFAULT, NORM_IGNORECASE | SORT_DIGITSASNUMBERS, a.c_str(), (int)a.size(), b.c_str(), (int)b.size()) - CSTR_EQUAL;
+		}
+
+		// A column sort: none (server order), or a column ascending or descending.
+		struct sort_t
+		{
+			int column = -1;
+			bool down = false;
+
+			static sort_t load(int64_t v)
+			{
+				sort_t s;
+				if (v != 0)
+				{
+					s.column = (int)(v < 0 ? -v : v) - 1;
+					s.down = v < 0;
+				}
+				return s;
+			}
+			int64_t save() const { return column < 0 ? 0 : (down ? -(column + 1) : column + 1); }
+
+			// Clicking a column sorts ascending, then descending, then back to server order.
+			void click(int c)
+			{
+				if (c != column)
+				{
+					column = c;
+					down = false;
+				}
+				else if (!down) down = true;
+				else column = -1;
+			}
+		};
+
+		void show_sort(CListViewCtrl& list, const sort_t& s)
+		{
+			CHeaderCtrl header = list.GetHeader();
+			if (!header) return;
+			for (int i = 0; i < header.GetItemCount(); ++i)
+			{
+				HDITEM hd = {};
+				hd.mask = HDI_FORMAT;
+				header.GetItem(i, &hd);
+				hd.fmt &= ~(HDF_SORTUP | HDF_SORTDOWN);
+				if (i == s.column) hd.fmt |= s.down ? HDF_SORTDOWN : HDF_SORTUP;
+				header.SetItem(i, &hd);
+			}
+		}
+
+		// Sorts rows by a three-way comparison of their sources, keeping server order for ties.
+		template <typename T, typename Compare>
+		void sort_rows(std::vector<T>& rows, const sort_t& s, Compare compare)
+		{
+			if (s.column < 0) return;
+			std::stable_sort(rows.begin(), rows.end(), [&](const T& a, const T& b)
+				{
+					const int r = compare(a, b);
+					return s.down ? r > 0 : r < 0;
+				});
 		}
 
 		class panel : public CDialogImpl<panel>
@@ -32,6 +104,9 @@ namespace lbz::mb
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_PLAY, BN_CLICKED, OnPlay)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_SYNC, BN_CLICKED, OnSync)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_NEW, BN_CLICKED, OnNew)
+				COMMAND_HANDLER_EX(IDC_MB_SEARCH, EN_CHANGE, OnSearchChanged)
+				NOTIFY_HANDLER_EX(IDC_MB_LIST_COLLECTIONS, LVN_COLUMNCLICK, OnColumnClick)
+				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, LVN_COLUMNCLICK, OnColumnClick)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_COLLECTIONS, LVN_ITEMCHANGED, OnCollectionChanged)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_COLLECTIONS, NM_DBLCLK, OnCollectionDblClk)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, NM_DBLCLK, OnItemDblClk)
@@ -61,6 +136,12 @@ namespace lbz::mb
 				m_items.InsertColumn(0, L"Title", LVCFMT_LEFT, dlu(120));
 				m_items.InsertColumn(1, L"Artist", LVCFMT_LEFT, dlu(90));
 				m_items.InsertColumn(2, L"Local", LVCFMT_LEFT, dlu(34));
+				m_coll_sort = sort_t::load(prefs::panel_sort_collections.get_value());
+				m_item_sort = sort_t::load(prefs::panel_sort_items.get_value());
+				show_sort(m_collections, m_coll_sort);
+				show_sort(m_items, m_item_sort);
+				m_search = GetDlgItem(IDC_MB_SEARCH);
+				m_search.SetCueBannerText(L"Search");
 
 				CRect r;
 				GetDlgItem(IDC_MB_PANEL_PLAY).GetWindowRect(&r);
@@ -74,6 +155,7 @@ namespace lbz::mb
 			{
 				unregister_view(m_hWnd);
 				KillTimer(1);
+				KillTimer(2);
 			}
 
 			int dlu(int x)
@@ -97,6 +179,11 @@ namespace lbz::mb
 					GetDlgItem(id).MoveWindow(x, gap, bw, m_row);
 					x += bw + gap;
 				}
+				CRect sr;
+				m_search.GetWindowRect(&sr);
+				const int sw = (std::max)(dlu(40), (std::min)(dlu(110), (w - x - gap) / 2));
+				m_search.MoveWindow(x, gap + (m_row - sr.Height()) / 2, sw, sr.Height());
+				x += sw + gap;
 				GetDlgItem(IDC_MB_PANEL_STATUS).MoveWindow(x + gap, gap + (m_row - dlu(8)) / 2, (std::max)(0, w - x - 2 * gap), dlu(8) + 2);
 
 				const int top = gap * 2 + (std::max)(m_row, (int)fr.Height());
@@ -123,9 +210,22 @@ namespace lbz::mb
 
 			void OnTimer(UINT_PTR id)
 			{
-				if (id != 1) return;
-				KillTimer(1);
-				reload();
+				if (id != 1 && id != 2) return;
+				KillTimer(id);
+				if (id == 1) reload();
+				else
+				{
+					m_words.clear();
+					const std::wstring text = lower(os(pfc::getWindowText(m_search).get_ptr()));
+					for (size_t i = 0; i < text.size();)
+					{
+						const size_t end = (std::min)(text.find(L' ', i), text.size());
+						if (end > i) m_words.push_back(text.substr(i, end - i));
+						i = end + 1;
+					}
+					fill_collections();
+					fill_items();
+				}
 			}
 
 			// ---- data ----
@@ -139,32 +239,26 @@ namespace lbz::mb
 			void reload()
 			{
 				m_list = collections();
-				m_local.clear();
+				m_info.clear();
 				for (const auto& c : m_list)
 				{
-					size_t n = 0;
-					for (const auto& i : c.items) if (is_local(c.type, i.mbid)) ++n;
-					m_local.push_back(n);
+					coll_info info;
+					info.name = os(c.name);
+					info.key = lower(info.name);
+					for (const auto& i : c.items)
+					{
+						item_info ii;
+						ii.local = is_local(c.type, i.mbid);
+						ii.title = os(i.title.empty() ? i.mbid : i.title);
+						ii.artist = os(i.artist);
+						ii.key = lower(ii.title + L"\n" + ii.artist);
+						info.local += ii.local;
+						info.items.push_back(std::move(ii));
+					}
+					m_info.push_back(std::move(info));
 				}
-
-				m_filling = true;
-				m_collections.SetRedraw(FALSE);
-				m_collections.DeleteAllItems();
-				int sel = -1;
-				for (size_t i = 0; i < m_list.size(); ++i)
-				{
-					const auto& c = m_list[i];
-					int row = m_collections.InsertItem((int)i, os(c.name).c_str());
-					m_collections.SetItemText(row, 1, c.type == "release" ? L"Releases" : L"Recordings");
-					m_collections.SetItemText(row, 2, os(std::to_string(m_local[i]) + " / " + std::to_string(c.items.size())).c_str());
-					if (c.id == m_selected) sel = row;
-				}
-				if (sel < 0 && !m_list.empty()) sel = 0;
-				m_selected = sel >= 0 ? m_list[sel].id : "";
-				if (sel >= 0) m_collections.SelectItem(sel);
-				m_collections.SetRedraw(TRUE);
-				m_collections.Invalidate(); // turning redraw back on doesn't repaint
-				m_filling = false;
+				m_items_of.clear(); // the item indexes changed: keep no selection
+				fill_collections();
 
 				std::string status;
 				if (!signed_in()) status = "Sign in: Preferences > Tools > BrainzLink > MusicBrainz";
@@ -176,27 +270,112 @@ namespace lbz::mb
 				fill_items();
 			}
 
+			bool matches(const std::wstring& key) const
+			{
+				for (const auto& w : m_words)
+					if (key.find(w) == std::wstring::npos) return false;
+				return true;
+			}
+
+			// A collection shows when the search matches its name or any of its items.
+			bool shows(size_t i) const
+			{
+				if (m_words.empty() || matches(m_info[i].key)) return true;
+				for (const auto& it : m_info[i].items)
+					if (matches(it.key)) return true;
+				return false;
+			}
+
+			void fill_collections()
+			{
+				m_coll_rows.clear();
+				for (size_t i = 0; i < m_list.size(); ++i)
+					if (shows(i)) m_coll_rows.push_back(i);
+				sort_rows(m_coll_rows, m_coll_sort, [this](size_t a, size_t b)
+					{
+						const auto &x = m_info[a], &y = m_info[b];
+						switch (m_coll_sort.column)
+						{
+						case 0: return compare_text(x.name, y.name);
+						case 1: return m_list[a].type.compare(m_list[b].type);
+						default:
+							if (x.local != y.local) return x.local < y.local ? -1 : 1;
+							return x.items.size() < y.items.size() ? -1 : x.items.size() > y.items.size() ? 1 : 0;
+						}
+					});
+
+				m_filling = true;
+				m_collections.SetRedraw(FALSE);
+				m_collections.DeleteAllItems();
+				int sel = -1;
+				for (size_t row = 0; row < m_coll_rows.size(); ++row)
+				{
+					const size_t i = m_coll_rows[row];
+					const auto& c = m_list[i];
+					m_collections.InsertItem((int)row, m_info[i].name.c_str());
+					m_collections.SetItemText((int)row, 1, c.type == "release" ? L"Releases" : L"Recordings");
+					m_collections.SetItemText((int)row, 2, os(std::to_string(m_info[i].local) + " / " + std::to_string(c.items.size())).c_str());
+					if (c.id == m_selected) sel = (int)row;
+				}
+				if (sel < 0 && !m_coll_rows.empty()) sel = 0;
+				m_selected = sel >= 0 ? m_list[m_coll_rows[sel]].id : "";
+				if (sel >= 0) m_collections.SelectItem(sel);
+				m_collections.SetRedraw(TRUE);
+				m_collections.Invalidate(); // turning redraw back on doesn't repaint
+				m_filling = false;
+			}
+
 			void fill_items()
 			{
-				m_rows.clear();
-				m_items.SetRedraw(FALSE);
-				m_items.DeleteAllItems();
 				const collection* c = selected();
+				// Keep the selected items selected when the same collection is refilled.
+				std::vector<bool> was_selected;
+				if (c && c->id == m_items_of)
+				{
+					was_selected.resize(c->items.size());
+					for (int i = m_items.GetNextItem(-1, LVNI_SELECTED); i >= 0; i = m_items.GetNextItem(i, LVNI_SELECTED))
+						if ((size_t)i < m_rows.size() && m_rows[i].index < was_selected.size()) was_selected[m_rows[i].index] = true;
+				}
+				m_items_of = c ? c->id : "";
+
+				m_rows.clear();
 				bool any_local = false;
+				const coll_info* info = nullptr;
 				if (c)
 				{
+					info = &m_info[c - m_list.data()];
 					const int f = m_filter.GetCurSel();
-					for (size_t i = 0; i < c->items.size(); ++i)
+					// Searching for the collection's name lists all of it.
+					const bool all = m_words.empty() || matches(info->key);
+					for (size_t i = 0; i < info->items.size(); ++i)
 					{
-						const auto& it = c->items[i];
-						const bool local = is_local(c->type, it.mbid);
-						any_local |= local;
-						if ((f == filter_local && !local) || (f == filter_missing && local)) continue;
-						int row = m_items.InsertItem((int)m_rows.size(), os(it.title.empty() ? it.mbid : it.title).c_str());
-						m_items.SetItemText(row, 1, os(it.artist).c_str());
-						m_items.SetItemText(row, 2, local ? L"Yes" : L"Missing");
-						m_rows.push_back({ i, local });
+						const auto& it = info->items[i];
+						any_local |= it.local;
+						if ((f == filter_local && !it.local) || (f == filter_missing && it.local)) continue;
+						if (!all && !matches(it.key)) continue;
+						m_rows.push_back({ i, it.local });
 					}
+					sort_rows(m_rows, m_item_sort, [this, info](const row_t& a, const row_t& b)
+						{
+							const auto &x = info->items[a.index], &y = info->items[b.index];
+							switch (m_item_sort.column)
+							{
+							case 0: return compare_text(x.title, y.title);
+							case 1: return compare_text(x.artist, y.artist);
+							default: return x.local == y.local ? 0 : x.local ? -1 : 1;
+							}
+						});
+				}
+
+				m_items.SetRedraw(FALSE);
+				m_items.DeleteAllItems();
+				for (size_t row = 0; row < m_rows.size(); ++row)
+				{
+					const auto& it = info->items[m_rows[row].index];
+					m_items.InsertItem((int)row, it.title.c_str());
+					m_items.SetItemText((int)row, 1, it.artist.c_str());
+					m_items.SetItemText((int)row, 2, it.local ? L"Yes" : L"Missing");
+					if (m_rows[row].index < was_selected.size() && was_selected[m_rows[row].index]) m_items.SetItemState((int)row, LVIS_SELECTED, LVIS_SELECTED);
 				}
 				m_items.SetRedraw(TRUE);
 				m_items.Invalidate();
@@ -224,10 +403,35 @@ namespace lbz::mb
 			{
 				auto nm = reinterpret_cast<NMLISTVIEW*>(hdr);
 				if (m_filling || !(nm->uChanged & LVIF_STATE) || !(nm->uNewState & LVIS_SELECTED)) return 0;
-				if (nm->iItem >= 0 && (size_t)nm->iItem < m_list.size())
+				if (nm->iItem >= 0 && (size_t)nm->iItem < m_coll_rows.size())
 				{
-					m_selected = m_list[nm->iItem].id;
+					m_selected = m_list[m_coll_rows[nm->iItem]].id;
 					fill_items();
+				}
+				return 0;
+			}
+
+			void OnSearchChanged(UINT, int, CWindow)
+			{
+				SetTimer(2, 200);
+			}
+
+			LRESULT OnColumnClick(LPNMHDR hdr)
+			{
+				auto nm = reinterpret_cast<NMLISTVIEW*>(hdr);
+				if (hdr->idFrom == IDC_MB_LIST_ITEMS)
+				{
+					m_item_sort.click(nm->iSubItem);
+					prefs::panel_sort_items = m_item_sort.save();
+					show_sort(m_items, m_item_sort);
+					fill_items();
+				}
+				else
+				{
+					m_coll_sort.click(nm->iSubItem);
+					prefs::panel_sort_collections = m_coll_sort.save();
+					show_sort(m_collections, m_coll_sort);
+					fill_collections();
 				}
 				return 0;
 			}
@@ -354,12 +558,29 @@ namespace lbz::mb
 				bool local;
 			};
 
+			// What the lists show of each collection and item, and the lowercase text the search looks in.
+			struct item_info
+			{
+				std::wstring title, artist, key;
+				bool local = false;
+			};
+			struct coll_info
+			{
+				std::wstring name, key;
+				size_t local = 0;
+				std::vector<item_info> items;
+			};
+
 			CComboBox m_filter;
+			CEdit m_search;
 			CListViewCtrl m_collections, m_items;
 			std::vector<collection> m_list;
-			std::vector<size_t> m_local;
-			std::vector<row_t> m_rows;
-			std::string m_selected;
+			std::vector<coll_info> m_info;        // parallel to m_list
+			std::vector<size_t> m_coll_rows;      // collection list row -> m_list index
+			std::vector<row_t> m_rows;            // item list row -> item
+			std::vector<std::wstring> m_words;    // the search, lowercase
+			sort_t m_coll_sort, m_item_sort;
+			std::string m_selected, m_items_of;
 			bool m_filling = false, m_native_items = true;
 			int m_row = 20;
 			fb2k::CCoreDarkModeHooks m_hooks;

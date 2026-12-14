@@ -32,6 +32,8 @@ namespace lbz::mb
 		cfg_string client_secret(guids::client_secret, "");
 		cfg_bool sync_startup(guids::sync_startup, false);
 		cfg_int panel_filter(guids::panel_filter, 0);
+		cfg_int panel_sort_collections(guids::panel_sort_collections, 0);
+		cfg_int panel_sort_items(guids::panel_sort_items, 0);
 	}
 
 	namespace

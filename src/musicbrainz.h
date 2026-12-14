@@ -38,6 +38,8 @@ namespace lbz::mb
 		static constexpr GUID dui_element = { 0x5f0c74a3, 0x9528, 0x1836, { 0xda, 0x9c, 0xf3, 0xab, 0x9e, 0xfc, 0x06, 0x50 } };
 		static constexpr GUID cui_window = { 0xd5ef5837, 0xda8f, 0xb621, { 0x0b, 0xb8, 0xe9, 0xaf, 0xf6, 0x98, 0xb4, 0xa9 } };
 		static constexpr GUID panel_filter = { 0xda3c5791, 0xa87d, 0x8bc8, { 0xa5, 0x14, 0x7d, 0x1c, 0x7e, 0x71, 0xac, 0xfc } };
+		static constexpr GUID panel_sort_collections = { 0xce5b540a, 0xcd20, 0x4b0f, { 0x86, 0x0d, 0xca, 0x9e, 0x13, 0x5a, 0x76, 0x11 } };
+		static constexpr GUID panel_sort_items = { 0xb3c91cc9, 0x84d6, 0x4b5f, { 0xaa, 0x0a, 0xc7, 0x46, 0x29, 0xcd, 0x83, 0x4f } };
 	}
 
 	enum server_kind { server_production, server_beta, server_test, server_custom };
@@ -50,6 +52,8 @@ namespace lbz::mb
 		extern cfg_string client_secret;
 		extern cfg_bool sync_startup;
 		extern cfg_int panel_filter;
+		extern cfg_int panel_sort_collections; // 0 server order, column + 1, negative descending
+		extern cfg_int panel_sort_items;
 	}
 
 	// ---- site ----------------------------------------------------------------

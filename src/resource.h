@@ -50,3 +50,4 @@
 #define IDC_MB_LOG_TEXT                         1046
 #define IDC_MB_LOG_COPY                         1047
 #define IDC_MB_LOG_CLEAR                        1048
+#define IDC_MB_SEARCH                           1049
