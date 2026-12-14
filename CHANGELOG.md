@@ -1,3 +1,13 @@
+## v1.1.0
+1. MusicBrainz collections and links ([#13](https://github.com/majkinetor/foo_brainzlink/issues/13))
+   - `Playback > MusicBrainz` and right-click `MusicBrainz` menus: open the recording, release, release group or artist on MusicBrainz, or a search when the MBID tag is missing
+   - Sign in to musicbrainz.org, beta, the test server or a custom server in `Preferences > Tools > BrainzLink > MusicBrainz`
+   - Recording and release collections: sync at startup or on demand, `Sync new collections` for just the new ones, add and remove the selected tracks
+   - `%mb_collections%` title formatting field with the collections of a track
+   - `MusicBrainz collections` panel for the Default UI and Columns UI: collections with how much of them is in the Media Library, their items, filter, search, sortable columns; play a collection as its own `MB: <name>` playlist
+   - `Add release to MusicBrainz...` opens the release editor filled in from an album's tags
+   - `Playback > MusicBrainz > Log` shows sign-in, syncs, requests and collection changes
+
 ## v1.0.0
 - Renamed to "BrainzLink"; the DLL is now `foo_brainzlink.dll` (remove the old ListenBrainz 2 component to avoid double submissions)
 - Love, hate or remove love/hate of the playing track on ListenBrainz from the `Playback` menu or a toolbar button (Shift+click removes); a popup explains when it could not be sent
