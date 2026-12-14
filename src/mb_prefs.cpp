@@ -143,7 +143,7 @@ namespace lbz::mb
 			for (int id : { IDC_MB_CUSTOM_URL_LABEL, IDC_MB_CUSTOM_URL, IDC_MB_CLIENT_ID_LABEL, IDC_MB_CLIENT_ID, IDC_MB_CLIENT_SECRET_LABEL, IDC_MB_CLIENT_SECRET, IDC_MB_CLIENT_NOTE })
 				GetDlgItem(id).ShowWindow(custom ? SW_SHOW : SW_HIDE);
 			for (const auto& [w, rc] : m_layout)
-				if (rc.top >= m_below_top) w.SetWindowPos(nullptr, rc.left, rc.top - (custom ? 0 : m_custom_height), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
+				if (rc.top >= m_below_top) CWindow(w).SetWindowPos(nullptr, rc.left, rc.top - (custom ? 0 : m_custom_height), 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 			m_client_id.SetCueBannerText(L"Required");
 			m_client_secret.SetCueBannerText(L"Required");
 			pfc::setWindowText(GetDlgItem(IDC_MB_CLIENT_NOTE), "Register an installed application at <server>/account/applications and enter its client ID and secret.");
