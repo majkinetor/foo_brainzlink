@@ -103,7 +103,7 @@ Show the collections of a track in a playlist column or the status bar with `%mb
 
 Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Columns UI: `Panels`). It lists your collections with how many of their items are in the Media Library, and the items of the selected one.
 
-- **Filter**: `All`, `Available locally` or `Missing`. Missing items are grey.
+- **Filter**: `All`, `Available locally` or `Missing`. The `Local` column marks missing items.
 - **Play** or double-click a collection: fills its own playlist, `MB: <collection name>`, with the local tracks and plays it. Double-click an item to start there, or a missing one to open it on MusicBrainz.
 - Right-click a collection: `Play`, `Send to playlist`, `Open on MusicBrainz`, `Sync`, `Delete...`. Right-click an item: `Play`, `Open on MusicBrainz`, `Remove from collection`.
 - `New...` and `Delete...` open the MusicBrainz website, where collections are created and deleted; sync afterwards.

@@ -46,8 +46,14 @@ namespace lbz::mb
 				int f = (int)prefs::panel_filter.get_value();
 				m_filter.SetCurSel(f >= filter_all && f <= filter_missing ? f : filter_all);
 
+				// The dark mode hooks replace each list view with a control of their own (same ID),
+				// so the lists are looked up only after them.
+				m_hooks.AddDialogWithControls(*this);
 				m_collections = GetDlgItem(IDC_MB_LIST_COLLECTIONS);
 				m_items = GetDlgItem(IDC_MB_LIST_ITEMS);
+				wchar_t cls[64] = {};
+				::GetClassName(m_items, cls, (int)std::size(cls));
+				m_native_items = _wcsicmp(cls, WC_LISTVIEW) == 0;
 				for (CListViewCtrl* lv : { &m_collections, &m_items }) lv->SetExtendedListViewStyle(LVS_EX_FULLROWSELECT | LVS_EX_DOUBLEBUFFER);
 				m_collections.InsertColumn(0, L"Collection", LVCFMT_LEFT, dlu(110));
 				m_collections.InsertColumn(1, L"Type", LVCFMT_LEFT, dlu(40));
@@ -59,7 +65,6 @@ namespace lbz::mb
 				CRect r;
 				GetDlgItem(IDC_MB_PANEL_PLAY).GetWindowRect(&r);
 				m_row = r.Height();
-				m_hooks.AddDialogWithControls(*this);
 				register_view(m_hWnd);
 				reload();
 				return FALSE;
@@ -255,7 +260,8 @@ namespace lbz::mb
 				auto cd = reinterpret_cast<NMLVCUSTOMDRAW*>(hdr);
 				switch (cd->nmcd.dwDrawStage)
 				{
-				case CDDS_PREPAINT: return CDRF_NOTIFYITEMDRAW;
+				// The dark mode replacement sends a plain NMCUSTOMDRAW, without clrText: grey only the native list.
+				case CDDS_PREPAINT: return m_native_items ? CDRF_NOTIFYITEMDRAW : CDRF_DODEFAULT;
 				case CDDS_ITEMPREPAINT:
 				{
 					size_t row = (size_t)cd->nmcd.dwItemSpec;
@@ -354,7 +360,7 @@ namespace lbz::mb
 			std::vector<size_t> m_local;
 			std::vector<row_t> m_rows;
 			std::string m_selected;
-			bool m_filling = false;
+			bool m_filling = false, m_native_items = true;
 			int m_row = 20;
 			fb2k::CCoreDarkModeHooks m_hooks;
 		};
