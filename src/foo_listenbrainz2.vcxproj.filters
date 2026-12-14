@@ -68,6 +68,9 @@
     <ClCompile Include="mb_prefs.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>
+    <ClCompile Include="mb_log.cpp">
+      <Filter>Source Files</Filter>
+    </ClCompile>
     <ClCompile Include="mb_seed.cpp">
       <Filter>Source Files</Filter>
     </ClCompile>

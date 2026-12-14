@@ -158,6 +158,7 @@ namespace lbz::mb
 				m_selected = sel >= 0 ? m_list[sel].id : "";
 				if (sel >= 0) m_collections.SelectItem(sel);
 				m_collections.SetRedraw(TRUE);
+				m_collections.Invalidate(); // turning redraw back on doesn't repaint
 				m_filling = false;
 
 				std::string status;
@@ -193,6 +194,7 @@ namespace lbz::mb
 					}
 				}
 				m_items.SetRedraw(TRUE);
+				m_items.Invalidate();
 				GetDlgItem(IDC_MB_PANEL_PLAY).EnableWindow(any_local);
 			}
 
@@ -436,7 +438,7 @@ namespace lbz::mb
 
 		static uie::window_factory<cui_panel> g_cui_panel;
 
-		// Diagnostic: is the panel among the Columns UI windows that Columns UI enumerates?
+		// Whether Columns UI can see the panel: its interface GUIDs differ between SDK versions.
 		FB2K_ON_INIT_STAGE([]()
 			{
 				size_t count = 0;
@@ -447,7 +449,7 @@ namespace lbz::mb
 					++count;
 					if (w->get_extension_guid() == guids::cui_window) found = true;
 				}
-				spam(PFC_string_formatter() << "Columns UI panel " << (found ? "registered" : "NOT registered") << " (" << count << " Columns UI window(s) in total)");
+				log_line("Columns UI panel " + std::string(found ? "registered" : "not registered") + " (" + std::to_string(count) + " Columns UI window(s) under the same interface)");
 			}, init_stages::after_ui_init);
 	}
 }

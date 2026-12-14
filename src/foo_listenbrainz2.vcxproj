@@ -241,6 +241,7 @@ copy /Y "$(TargetDir)$(TargetName).pdb" "%component_path%\"
     <ClCompile Include="mb_menu.cpp" />
     <ClCompile Include="mb_panel.cpp" />
     <ClCompile Include="mb_prefs.cpp" />
+    <ClCompile Include="mb_log.cpp" />
     <ClCompile Include="mb_seed.cpp" />
     <ClCompile Include="..\foobar2000-sdk\columns_ui-sdk\columns_ui.cpp">
       <PrecompiledHeader>NotUsing</PrecompiledHeader>

@@ -46,3 +46,7 @@
 #define IDC_MB_CLIENT_ID_LABEL                  1042
 #define IDC_MB_CLIENT_SECRET_LABEL              1043
 #define IDC_MB_ACCOUNT_GROUP                    1044
+#define IDD_MB_LOG                              1045
+#define IDC_MB_LOG_TEXT                         1046
+#define IDC_MB_LOG_COPY                         1047
+#define IDC_MB_LOG_CLEAR                        1048

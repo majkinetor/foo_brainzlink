@@ -137,13 +137,13 @@ namespace lbz::mb
 	class mb_main_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_sync, cmd_seed, cmd_count };
+		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_sync, cmd_seed, cmd_log, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
 		GUID get_command(t_uint32 index) override
 		{
-			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_sync, guids::main_seed };
+			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_sync, guids::main_seed, guids::main_log };
 			if (index >= cmd_count) uBugCheck();
 			return ids[index];
 		}
@@ -152,7 +152,7 @@ namespace lbz::mb
 
 		void get_name(t_uint32 index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Sync collections", "Add release to MusicBrainz from playlist..." };
+			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Sync collections", "Add release to MusicBrainz from playlist...", "Log" };
 			out = names[index];
 		}
 
@@ -160,7 +160,8 @@ namespace lbz::mb
 		{
 			if (index < e_count) out = PFC_string_formatter() << "Open the playing track's " << entities[index].label << " on MusicBrainz (the selection when nothing plays).";
 			else if (index == cmd_sync) out = "Download your MusicBrainz recording and release collections.";
-			else out = "Open the MusicBrainz release editor pre-filled from the tracks of the active playlist.";
+			else if (index == cmd_seed) out = "Open the MusicBrainz release editor pre-filled from the tracks of the active playlist.";
+			else out = "Show what BrainzLink's MusicBrainz features did: sign-in, sync, requests and collection changes.";
 			return true;
 		}
 
@@ -176,7 +177,8 @@ namespace lbz::mb
 		{
 			if (index < e_count) open_tracks(playing_or_selected(), (entity)index);
 			else if (index == cmd_sync) sync(true);
-			else seed_release(active_playlist());
+			else if (index == cmd_seed) seed_release(active_playlist());
+			else show_log();
 		}
 	};
 

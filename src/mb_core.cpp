@@ -229,7 +229,7 @@ namespace lbz::mb
 			}
 
 			// Records an answer; true when it was a throttle (429/503) and the request should be retried.
-			bool answer(const response& r)
+			bool answer(const response& r, ms& held)
 			{
 				std::lock_guard<std::mutex> lock(m);
 				const auto now = clock::now();
@@ -248,6 +248,7 @@ namespace lbz::mb
 					if (d > clock::duration::zero())
 						for (auto* t : { &tat, &itat, &rhead })
 							if (*t > now) *t += d;
+					held = std::chrono::duration_cast<ms>(cool - now);
 					return true;
 				}
 				if (hot && r.status >= 200 && r.status < 500) hot = now > cool + hot_window ? 0 : hot - 1;
@@ -257,14 +258,61 @@ namespace lbz::mb
 
 		// Every MusicBrainz request goes through the gate. A throttled one is retried until it has
 		// tried for give_up_after; the last answer is returned either way.
+		// The URL as the log shows it: no scheme, host or fmt=json.
+		std::string shown_url(const std::string& url)
+		{
+			std::string u = url;
+			size_t p = u.find("://");
+			if (p != std::string::npos)
+			{
+				p = u.find('/', p + 3);
+				u = p == std::string::npos ? "/" : u.substr(p);
+			}
+			for (const char* f : { "&fmt=json", "fmt=json&", "?fmt=json" })
+				if ((p = u.find(f)) != std::string::npos) u.erase(p, strlen(f));
+			return u;
+		}
+
+		long long ms_since(gate::clock::time_point t)
+		{
+			return (long long)std::chrono::duration_cast<gate::ms>(gate::clock::now() - t).count();
+		}
+
 		response mb_http(const char* method, const std::string& url, const std::string& headers, const std::string& body, bool interactive = false)
 		{
 			const auto t0 = gate::clock::now();
+			const std::string what = std::string(method) + " " + shown_url(url);
 			for (int attempt = 1;; ++attempt)
 			{
 				gate::wait(interactive, attempt > 1);
-				response r = http(method, url, headers, body);
-				if (!gate::answer(r) || gate::clock::now() - t0 > gate::give_up_after) return r;
+				const auto start = gate::clock::now();
+				response r;
+				try
+				{
+					r = http(method, url, headers, body);
+				}
+				catch (const std::exception& e)
+				{
+					log_line(what + " failed: " + e.what());
+					throw;
+				}
+				gate::ms held{ 0 };
+				const bool busy = gate::answer(r, held);
+				std::string line = what + " -> " + std::to_string(r.status) + " (" + std::to_string(ms_since(start)) + " ms" + (attempt > 1 ? ", attempt " + std::to_string(attempt) : "") + ")";
+				if (busy)
+				{
+					line += ": server busy";
+					if (r.has_retry_after) line += ", Retry-After " + std::to_string(r.retry_after) + " s";
+					if (!r.rate_who.empty()) line += ", limit " + r.rate_who;
+					line += "; all requests wait " + std::to_string(held.count()) + " ms";
+				}
+				log_line(line);
+				if (!busy) return r;
+				if (gate::clock::now() - t0 > gate::give_up_after)
+				{
+					log_line(what + ": gave up after " + std::to_string(ms_since(t0) / 1000) + " s of busy answers");
+					return r;
+				}
 			}
 		}
 
@@ -379,11 +427,13 @@ namespace lbz::mb
 		void refresh_access(context& c)
 		{
 			if (c.refresh.empty()) throw std::runtime_error("signed out of MusicBrainz; sign in again in the preferences");
+			log_line("Renewing the access token");
 			json j = token_request(c, form({ { "grant_type", "refresh_token" }, { "refresh_token", c.refresh }, { "client_id", c.client_id }, { "client_secret", c.client_secret } }));
 			c.access = j["access_token"].get<std::string>();
 			if (j["refresh_token"].is_string()) c.refresh = j["refresh_token"].get<std::string>();
 			c.expiry = now_seconds() + (j["expires_in"].is_number_integer() ? j["expires_in"].get<int64_t>() : 3600);
 			save_tokens(c.root, c.access, c.refresh, c.expiry, {});
+			log_line("Access token renewed, valid for " + std::to_string(c.expiry - now_seconds()) + " s");
 		}
 
 		std::string access_token(context& c)
@@ -407,10 +457,14 @@ namespace lbz::mb
 				{
 					// renew once, however many workers got the 401 with this token
 					std::lock_guard<std::mutex> lock(token_mutex);
-					if (c.access == token) c.expiry = 0;
+					if (c.access == token)
+					{
+						log_line("Access token rejected (401): renewing it");
+						c.expiry = 0;
+					}
 					continue;
 				}
-				if (r.status < 200 || r.status >= 300) throw std::runtime_error(error_text(r));
+				if (r.status < 200 || r.status >= 300) throw std::runtime_error(std::string(method) + " " + shown_url(url) + ": " + error_text(r));
 				return json::parse(r.body, nullptr, false);
 			}
 		}
@@ -601,6 +655,7 @@ namespace lbz::mb
 		void ensure_local()
 		{
 			if (!local.dirty) return;
+			const auto t0 = gate::clock::now();
 			local.recordings.clear();
 			local.releases.clear();
 			metadb_handle_list all;
@@ -613,6 +668,7 @@ namespace lbz::mb
 				if (const char* r = release_mbid(info->info())) local.releases[r].add_item(all[i]);
 			}
 			local.dirty = false;
+			log_line("Media Library index: " + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
 		}
 
 		class library_watch : public library_callback
@@ -628,6 +684,7 @@ namespace lbz::mb
 		private:
 			void mark()
 			{
+				if (!local.dirty) log_line("Media Library changed: the index will be rebuilt");
 				local.dirty = true;
 				notify_views();
 			}
@@ -720,6 +777,7 @@ namespace lbz::mb
 			done("This server needs your own OAuth client ID and secret: register an application on it and enter them above.");
 			return;
 		}
+		log_line("Signing in to " + c.root + " with the pasted code");
 		std::thread([c, code, done]() mutable
 			{
 				std::string error;
@@ -744,7 +802,7 @@ namespace lbz::mb
 							cfg_token_expiry = expiry;
 							cfg_user = user.c_str();
 							store.clear();
-							spam(PFC_string_formatter() << "Signed in to " << c.root.c_str() << " as " << user.c_str());
+							log_line("Signed in to " + c.root + " as " + user, true);
 							done({});
 							refresh_field();
 							notify_views();
@@ -756,12 +814,14 @@ namespace lbz::mb
 				{
 					error = e.what();
 				}
+				log_line("Sign-in failed: " + error, true);
 				fb2k::inMainThread([error, done]() { done(error); });
 			}).detach();
 	}
 
 	void sign_out()
 	{
+		log_line("Signed out of " + std::string(cfg_token_server.get_ptr()) + "; the cached collections were cleared", true);
 		cfg_access_token = "";
 		cfg_refresh_token = "";
 		cfg_token_expiry = 0;
@@ -808,20 +868,24 @@ namespace lbz::mb
 		if (!signed_in())
 		{
 			if (interactive) popup("Sign in to MusicBrainz first: File > Preferences > Tools > BrainzLink > MusicBrainz.", "collections");
+			log_line("Sync skipped: not signed in to " + root());
 			return;
 		}
 		if (syncing.exchange(true))
 		{
 			if (interactive) popup("A collection sync is already running.", "collections");
+			log_line("Sync requested while one is running: ignored");
 			return;
 		}
 		notify_views();
 		context c = make_context();
 		std::string user = user_name();
 
+		log_line("Sync started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
 		std::thread([c, user, interactive]() mutable
 			{
 				std::string error;
+				const auto t0 = gate::clock::now();
 				try
 				{
 					std::vector<collection> list;
@@ -837,6 +901,12 @@ namespace lbz::mb
 							list.push_back({ x["id"].get<std::string>(), x["name"].get<std::string>(), type, {} });
 						}
 						if (r["collections"].size() < 100) break;
+					}
+
+					{
+						std::string names;
+						for (const auto& x : list) names += (names.empty() ? "" : ", ") + x.name + " (" + x.type + ")";
+						log_line("Found " + std::to_string(list.size()) + " recording and release collection(s)" + (names.empty() ? "" : ": " + names));
 					}
 
 					// Every collection's pages, several at once (the gate paces their starts): first each
@@ -872,6 +942,8 @@ namespace lbz::mb
 					for (size_t i = 0; i < list.size(); ++i) first.push_back({ i, 0 });
 					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
 					for (const auto& p : first)
+						log_line(list[p.coll].name + ": " + std::to_string(p.total) + " " + list[p.coll].type + "(s), " + std::to_string((p.total + 99) / 100) + " page(s)");
+					for (const auto& p : first)
 						for (size_t offset = 100; offset < p.total; offset += 100) rest.push_back({ p.coll, (int)offset });
 					run_parallel(rest.size(), [&](size_t i) { fetch(rest[i]); });
 					for (auto* pages : { &first, &rest })
@@ -880,9 +952,19 @@ namespace lbz::mb
 
 					size_t n = list.size(), items = 0;
 					for (const auto& x : list) items += x.items.size();
+					// How much of each collection the Media Library has (the index is main thread only).
+					fb2k::inMainThread([list]()
+						{
+							for (const auto& x : list)
+							{
+								size_t have = 0;
+								for (const auto& i : x.items) if (is_local(x.type, i.mbid)) ++have;
+								log_line(x.name + ": " + std::to_string(have) + " of " + std::to_string(x.items.size()) + " " + x.type + "(s) in the Media Library");
+							}
+						});
 					store.replace(std::move(list), c.root, user);
 					set_sync_result("Synced " + std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s).");
-					spam(PFC_string_formatter() << "Synced " << n << " MusicBrainz collection(s) with " << items << " item(s) for " << user.c_str());
+					log_line("Synced " + std::to_string(n) + " collection(s) with " + std::to_string(items) + " item(s) for " + user + " in " + std::to_string(ms_since(t0) / 1000) + " s", true);
 					if (interactive)
 					{
 						fb2k::inMainThread([n, items, user]()
@@ -901,7 +983,7 @@ namespace lbz::mb
 				changed();
 				if (!error.empty())
 				{
-					spam(PFC_string_formatter() << "MusicBrainz collection sync failed: " << error.c_str());
+					log_line("Sync failed after " + std::to_string(ms_since(t0) / 1000) + " s: " + error, true);
 					if (interactive) popup("Could not sync collections from MusicBrainz: " + error, "sync failed");
 				}
 			}).detach();
@@ -916,6 +998,7 @@ namespace lbz::mb
 			std::string type = store.type_of(id, &name);
 			if (type.empty() || items.empty()) return;
 			context c = make_context();
+			log_line(std::string(add ? "Adding " : "Removing ") + std::to_string(items.size()) + " " + type + "(s) " + (add ? "to" : "from") + " \"" + name + "\"");
 			std::thread([c, id, name, type, items, add]() mutable
 				{
 					std::string error;
@@ -944,12 +1027,12 @@ namespace lbz::mb
 					}
 					if (done)
 					{
-						spam(PFC_string_formatter() << (add ? "Added " : "Removed ") << done << " " << type.c_str() << "(s) " << (add ? "to" : "from") << " collection " << name.c_str());
+						log_line(std::string(add ? "Added " : "Removed ") + std::to_string(done) + " " + type + "(s) " + (add ? "to" : "from") + " \"" + name + "\"", true);
 						changed();
 					}
 					if (!error.empty())
 					{
-						spam(PFC_string_formatter() << "MusicBrainz collection change failed: " << error.c_str());
+						log_line("Collection change failed: " + error, true);
 						popup(std::string("Could not ") + (add ? "add to" : "remove from") + " the collection \"" + name + "\": " + error, "collection not changed");
 					}
 				}).detach();
@@ -991,7 +1074,7 @@ namespace lbz::mb
 			popup(std::string("None of the tracks has a ") + (type == "recording" ? "MUSICBRAINZ_TRACKID (recording" : "MUSICBRAINZ_ALBUMID (release") + " MBID) tag, so nothing was added to \"" + name + "\".", "collection not changed");
 			return;
 		}
-		if (missing) spam(PFC_string_formatter() << missing << " track(s) skipped: no MBID tag for a " << type.c_str() << " collection");
+		if (missing) log_line(std::to_string(missing) + " track(s) skipped: no MBID tag for a " + type + " collection", true);
 		change_collection(id, items, true);
 	}
 
@@ -1014,11 +1097,13 @@ namespace lbz::mb
 
 	void create_collection()
 	{
+		log_line("Opening the new collection page in the browser");
 		open_url(root() + "/collection/create");
 	}
 
 	void delete_collection(const std::string& id)
 	{
+		log_line("Opening the delete page of collection " + id + " in the browser");
 		open_url(root() + "/collection/" + id + "/delete");
 	}
 
@@ -1070,6 +1155,7 @@ namespace lbz::mb
 		}
 		if (out.get_count() == 0)
 		{
+			log_line("\"" + c.name + "\": nothing in the Media Library to put in a playlist");
 			popup("Nothing from \"" + c.name + "\" is in the Media Library. Tracks are matched by their MUSICBRAINZ_TRACKID or MUSICBRAINZ_ALBUMID tag.", "collection");
 			return;
 		}
@@ -1080,6 +1166,7 @@ namespace lbz::mb
 		pm->playlist_clear(idx);
 		pm->playlist_add_items(idx, out, bit_array_false());
 		pm->set_active_playlist(idx);
+		log_line("Playlist \"" + name + "\": " + std::to_string(out.get_count()) + " track(s)" + (play ? ", playing" : ""));
 		if (!play) return;
 		pm->set_playing_playlist(idx);
 		if (start != SIZE_MAX) pm->playlist_execute_default_action(idx, start);
