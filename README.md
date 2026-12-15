@@ -89,7 +89,7 @@ Commands are in the `Playback > MusicBrainz` menu (playing track, or the selecti
 
 ### Collections
 
-Sign in first in the [preferences](#musicbrainz-preferences). Recording and release collections are supported; a track belongs to a recording collection by its `MUSICBRAINZ_TRACKID` and to a release collection by its `MUSICBRAINZ_ALBUMID`.
+Sign in first in the [preferences](#musicbrainz-preferences). Recording and release collections are supported, public and private; a track belongs to a recording collection by its `MUSICBRAINZ_TRACKID` and to a release collection by its `MUSICBRAINZ_ALBUMID`.
 
 | Command                    | Does                                             |
 | -------------------------- | ------------------------------------------------ |

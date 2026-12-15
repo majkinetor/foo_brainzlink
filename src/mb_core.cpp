@@ -898,7 +898,7 @@ namespace lbz::mb
 					std::vector<collection> list;
 					for (int offset = 0;; offset += 100)
 					{
-						json r = api(c, "GET", "/collection?editor=" + url_encode(user) + "&limit=100&offset=" + std::to_string(offset));
+						json r = api(c, "GET", "/collection?editor=" + url_encode(user) + "&inc=user-collections&limit=100&offset=" + std::to_string(offset));
 						if (!r.is_object() || !r["collections"].is_array()) throw std::runtime_error("unexpected response from MusicBrainz");
 						for (const auto& x : r["collections"])
 						{
