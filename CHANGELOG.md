@@ -1,5 +1,6 @@
 ## v1.1.1
 1. Private MusicBrainz collections not synced ([#14](https://github.com/majkinetor/foo_brainzlink/issues/14))
+1. Delete collection opens missing page ([#15](https://github.com/majkinetor/foo_brainzlink/issues/15))
 
 ## v1.1.0
 1. MusicBrainz collections and links ([#13](https://github.com/majkinetor/foo_brainzlink/issues/13))
