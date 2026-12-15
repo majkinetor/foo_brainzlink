@@ -1132,7 +1132,7 @@ namespace lbz::mb
 	void delete_collection(const std::string& id)
 	{
 		log_line("Opening the delete page of collection " + id + " in the browser");
-		open_url(root() + "/collection/" + id + "/delete");
+		open_url(root() + "/collection/" + id + "/own_collection/delete");
 	}
 
 	// ---- local files -------------------------------------------------------------------
