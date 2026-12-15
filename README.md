@@ -2,9 +2,9 @@
 
 foobar2000 component that links your player to [ListenBrainz](https://listenbrainz.org) or a compatible server such as [Maloja](https://github.com/krateng/maloja), and to [MusicBrainz](https://musicbrainz.org).
 
-| Context menu                                                     | Preferences                                                            |
-| ---------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| <img height="250" alt="Context menu" src="screenshots/menu.png"> | <img height="250" alt="Preferences" src="screenshots/preferences.png"> |
+| Context menu                                                     | Preferences                                                            | MusicBrainz collections                                                            |
+| ---------------------------------------------------------------- | ---------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| <img height="250" alt="Context menu" src="screenshots/menu.png"> | <img height="250" alt="Preferences" src="screenshots/preferences.png"> | <img height="250" alt="MusicBrainz collections" src="screenshots/collections.png"> |
 
 ## Features
 
@@ -103,6 +103,8 @@ Only recording and release collections are synced; the log names the others it s
 Show the collections of a track in a playlist column or the status bar with `%mb_collections%`, e.g. `EH Player, Nice tracks`.
 
 #### Collections panel
+
+<img width="700" alt="MusicBrainz collections panel" src="screenshots/collections.png">
 
 Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Columns UI: `Panels`). It lists your collections with how many of their items are in the Media Library, and the items of the selected one.
 
