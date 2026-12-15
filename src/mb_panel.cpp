@@ -74,6 +74,7 @@ namespace lbz::mb
 				if (i == s.column) hd.fmt |= s.down ? HDF_SORTDOWN : HDF_SORTUP;
 				header.SetItem(i, &hd);
 			}
+			header.Invalidate(); // the dark mode header repaints only the item it was told about
 		}
 
 		// Sorts rows by a three-way comparison of their sources, keeping server order for ties.
@@ -100,6 +101,7 @@ namespace lbz::mb
 				MSG_WM_TIMER(OnTimer)
 				MSG_WM_CONTEXTMENU(OnContextMenu)
 				MESSAGE_HANDLER_EX(WM_MB_CHANGED, OnChanged)
+				MESSAGE_HANDLER_EX(WM_MB_SHOW_SORT, OnShowSort)
 				COMMAND_HANDLER_EX(IDC_MB_FILTER, CBN_SELCHANGE, OnFilter)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_PLAY, BN_CLICKED, OnPlay)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_SYNC, BN_CLICKED, OnSync)
@@ -416,21 +418,30 @@ namespace lbz::mb
 				SetTimer(2, 200);
 			}
 
+			// Sort arrows go on after the header click is done, so the list can't leave one of its own.
+			static constexpr UINT WM_MB_SHOW_SORT = WM_APP + 0x4d44;
+
+			LRESULT OnShowSort(UINT, WPARAM, LPARAM)
+			{
+				show_sort(m_collections, m_coll_sort);
+				show_sort(m_items, m_item_sort);
+				return 0;
+			}
+
 			LRESULT OnColumnClick(LPNMHDR hdr)
 			{
+				PostMessage(WM_MB_SHOW_SORT);
 				auto nm = reinterpret_cast<NMLISTVIEW*>(hdr);
 				if (hdr->idFrom == IDC_MB_LIST_ITEMS)
 				{
 					m_item_sort.click(nm->iSubItem);
 					prefs::panel_sort_items = m_item_sort.save();
-					show_sort(m_items, m_item_sort);
 					fill_items();
 				}
 				else
 				{
 					m_coll_sort.click(nm->iSubItem);
 					prefs::panel_sort_collections = m_coll_sort.save();
-					show_sort(m_collections, m_coll_sort);
 					fill_collections();
 				}
 				return 0;
