@@ -134,8 +134,5 @@ Also sent when present: album artist, album, date, track/disc numbers and totals
 
 ## Notes
 
-- Requests to MusicBrainz are paced the way the String Theory userscripts pace theirs: up to 8 start each second, and a sync fetches several collection pages at once.
-- When MusicBrainz answers "busy", every request waits for the time it asks, then tries again, for up to 90 seconds before the error is reported.
-
 - Based on [foo_listenbrainz2](https://github.com/phw/foo_listenbrainz2)
 - License: [MIT](LICENSE.txt)
