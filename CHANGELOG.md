@@ -5,6 +5,7 @@
    - Recording and release collections, public and private: sync at startup or on demand, `Sync new collections` for just the new ones, `Sync` in the panel for just the selected one, add and remove the selected tracks
    - `%mb_collections%` title formatting field with the collections of a track
    - `MusicBrainz collections` panel for the Default UI and Columns UI: collections with how much of them is in the Media Library, their items, filter, search, sortable columns; play a collection as its own `MB: <name>` playlist
+   - A release counts as in the Media Library when its MBID matches in any letter case, or when another edition of the album (same release group) is there
    - `Add release to MusicBrainz...` opens the release editor filled in from an album's tags
    - `Playback > MusicBrainz > Log` shows sign-in, syncs, requests and collection changes
 

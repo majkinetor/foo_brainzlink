@@ -85,6 +85,7 @@ namespace lbz::mb
 	struct item
 	{
 		std::string mbid, title, artist;
+		std::string group; // a release's release group, empty for recordings
 	};
 
 	struct collection
@@ -115,8 +116,9 @@ namespace lbz::mb
 	const char* recording_mbid(const file_info& info);
 	const char* release_mbid(const file_info& info);
 	// Media Library tracks of the item's recording or release, in disc/track order. Main thread only.
-	metadb_handle_list local_tracks(const std::string& type, const std::string& mbid);
-	bool is_local(const std::string& type, const std::string& mbid);
+	// A release not on disk falls back to another edition in its release group (group), if one is.
+	metadb_handle_list local_tracks(const std::string& type, const std::string& mbid, const std::string& group = {});
+	bool is_local(const std::string& type, const std::string& mbid, const std::string& group = {});
 	// Fills the collection's "MB: <name>" playlist with its local tracks; plays it, starting at start_mbid if given.
 	void fill_playlist(const collection& c, bool play, const std::string& start_mbid = {});
 

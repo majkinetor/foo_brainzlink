@@ -250,7 +250,7 @@ namespace lbz::mb
 					for (const auto& i : c.items)
 					{
 						item_info ii;
-						ii.local = is_local(c.type, i.mbid);
+						ii.local = is_local(c.type, i.mbid, i.group);
 						ii.title = os(i.title.empty() ? i.mbid : i.title);
 						ii.artist = os(i.artist);
 						ii.key = lower(ii.title + L"\n" + ii.artist);

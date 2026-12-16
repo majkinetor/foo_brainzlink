@@ -580,7 +580,7 @@ namespace lbz::mb
 					for (const auto& c : m_list)
 					{
 						json items = json::array();
-						for (const auto& i : c.items) items.push_back(json::array({ i.mbid, i.title, i.artist }));
+						for (const auto& i : c.items) items.push_back(json::array({ i.mbid, i.title, i.artist, i.group }));
 						list.push_back({ { "id", c.id }, { "name", c.name }, { "type", c.type }, { "items", items } });
 					}
 					j["collections"] = list;
@@ -599,8 +599,8 @@ namespace lbz::mb
 					collection out{ c["id"].get<std::string>(), c["name"].get<std::string>(), c["type"].get<std::string>(), {} };
 					if (c["items"].is_array())
 						for (const auto& i : c["items"])
-							if (i.is_array() && i.size() == 3 && i[0].is_string() && i[1].is_string() && i[2].is_string())
-								out.items.push_back({ i[0].get<std::string>(), i[1].get<std::string>(), i[2].get<std::string>() });
+							if (i.is_array() && i.size() >= 3 && i[0].is_string() && i[1].is_string() && i[2].is_string())
+								out.items.push_back({ i[0].get<std::string>(), i[1].get<std::string>(), i[2].get<std::string>(), i.size() > 3 && i[3].is_string() ? i[3].get<std::string>() : "" });
 					list.push_back(std::move(out));
 				}
 				replace(std::move(list), j["root"].is_string() ? j["root"].get<std::string>() : "", j["user"].is_string() ? j["user"].get<std::string>() : "");
@@ -651,7 +651,7 @@ namespace lbz::mb
 
 		struct local_index
 		{
-			std::unordered_map<std::string, metadb_handle_list> recordings, releases;
+			std::unordered_map<std::string, metadb_handle_list> recordings, releases, groups;
 			bool dirty = true;
 		} local;
 
@@ -670,6 +670,7 @@ namespace lbz::mb
 			const auto t0 = gate::clock::now();
 			local.recordings.clear();
 			local.releases.clear();
+			local.groups.clear();
 			metadb_handle_list all;
 			library_manager::get()->get_all_items(all);
 			for (size_t i = 0; i < all.get_count(); ++i)
@@ -680,6 +681,9 @@ namespace lbz::mb
 				const auto lower = [](const char* r) { std::string s(r); for (auto& c : s) c = (char)tolower((unsigned char)c); return s; };
 				if (const char* r = recording_mbid(info->info())) local.recordings[lower(r)].add_item(all[i]);
 				if (const char* r = release_mbid(info->info())) local.releases[lower(r)].add_item(all[i]);
+				const char* g = info->info().meta_get("MUSICBRAINZ_RELEASEGROUPID", 0);
+				if (!is_uuid(g)) g = info->info().meta_get("MUSICBRAINZ RELEASE GROUP ID", 0);
+				if (is_uuid(g)) local.groups[lower(g)].add_item(all[i]);
 			}
 			local.dirty = false;
 			log_line(std::string("Media Library index: ") + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
@@ -966,12 +970,13 @@ namespace lbz::mb
 						{
 							const collection& coll = list[p.coll];
 							const std::string key = coll.type + "s";
-							json r = api(c, "GET", "/" + coll.type + "?collection=" + coll.id + "&inc=artist-credits&limit=100&offset=" + std::to_string(p.offset));
+							json r = api(c, "GET", "/" + coll.type + "?collection=" + coll.id + "&inc=artist-credits" + (coll.type == "release" ? "+release-groups" : "") + "&limit=100&offset=" + std::to_string(p.offset));
 							if (!r.is_object() || !r[key].is_array()) throw std::runtime_error("unexpected response from MusicBrainz for " + coll.name);
 							for (const auto& x : r[key])
 							{
 								if (!x["id"].is_string()) continue;
-								item it{ x["id"].get<std::string>(), x["title"].is_string() ? x["title"].get<std::string>() : "", "" };
+								item it{ x["id"].get<std::string>(), x["title"].is_string() ? x["title"].get<std::string>() : "", "", "" };
+								if (x["release-group"].is_object() && x["release-group"]["id"].is_string()) it.group = x["release-group"]["id"].get<std::string>();
 								if (x["artist-credit"].is_array())
 									for (const auto& ac : x["artist-credit"])
 									{
@@ -1021,7 +1026,7 @@ namespace lbz::mb
 							for (const auto& x : list)
 							{
 								size_t have = 0;
-								for (const auto& i : x.items) if (is_local(x.type, i.mbid)) ++have;
+								for (const auto& i : x.items) if (is_local(x.type, i.mbid, i.group)) ++have;
 								log_line(x.name + ": " + std::to_string(have) + " of " + std::to_string(x.items.size()) + " " + x.type + "(s) in the Media Library");
 							}
 						});
@@ -1186,22 +1191,30 @@ namespace lbz::mb
 		return is_uuid(mbid) ? mbid : nullptr;
 	}
 
-	metadb_handle_list local_tracks(const std::string& type, const std::string& mbid)
+	static const metadb_handle_list* find_local(const std::string& type, const std::string& mbid, const std::string& group)
 	{
 		ensure_local();
 		auto& map = type == "release" ? local.releases : local.recordings;
 		auto it = map.find(mbid);
-		if (it == map.end()) return {};
-		metadb_handle_list out = it->second;
+		if (it != map.end()) return &it->second;
+		// The Media Library may hold another edition (release) of the album: that counts as the album.
+		if (type == "release" && !group.empty())
+			if (auto g = local.groups.find(group); g != local.groups.end()) return &g->second;
+		return nullptr;
+	}
+
+	metadb_handle_list local_tracks(const std::string& type, const std::string& mbid, const std::string& group)
+	{
+		const metadb_handle_list* found = find_local(type, mbid, group);
+		if (!found) return {};
+		metadb_handle_list out = *found;
 		if (out.get_count() > 1) out.sort_by_format("$num(%discnumber%,3)$num(%tracknumber%,4)%path%", nullptr);
 		return out;
 	}
 
-	bool is_local(const std::string& type, const std::string& mbid)
+	bool is_local(const std::string& type, const std::string& mbid, const std::string& group)
 	{
-		ensure_local();
-		auto& map = type == "release" ? local.releases : local.recordings;
-		return map.count(mbid) > 0;
+		return find_local(type, mbid, group) != nullptr;
 	}
 
 	void fill_playlist(const collection& c, bool play, const std::string& start_mbid)
@@ -1210,7 +1223,7 @@ namespace lbz::mb
 		size_t start = SIZE_MAX;
 		for (const auto& it : c.items)
 		{
-			metadb_handle_list t = local_tracks(c.type, it.mbid);
+			metadb_handle_list t = local_tracks(c.type, it.mbid, it.group);
 			if (t.get_count() == 0) continue;
 			if (it.mbid == start_mbid) start = out.get_count();
 			if (c.type == "recording") out.add_item(t[0]);
