@@ -1025,9 +1025,20 @@ namespace lbz::mb
 						{
 							for (const auto& x : list)
 							{
-								size_t have = 0;
-								for (const auto& i : x.items) if (is_local(x.type, i.mbid, i.group)) ++have;
-								log_line(x.name + ": " + std::to_string(have) + " of " + std::to_string(x.items.size()) + " " + x.type + "(s) in the Media Library");
+								// Each miss, and each release found only as another edition, is listed to show why.
+								size_t have = 0, other = 0;
+								std::vector<std::string> lines;
+								for (const auto& i : x.items)
+								{
+									const std::string what = i.mbid + " \"" + i.title + "\" by " + i.artist + (x.type == "release" ? " (release group " + (i.group.empty() ? std::string("unknown") : i.group) + ")" : "");
+									if (is_local(x.type, i.mbid)) ++have;
+									else if (is_local(x.type, i.mbid, i.group)) { ++have; ++other; lines.push_back("  other edition in the Media Library: " + what); }
+									else lines.push_back("  missing: " + what);
+								}
+								log_line(x.name + ": " + std::to_string(have) + " of " + std::to_string(x.items.size()) + " " + x.type + "(s) in the Media Library" + (other ? " (" + std::to_string(other) + " as another edition)" : ""));
+								constexpr size_t max_lines = 100;
+								for (size_t k = 0; k < lines.size() && k < max_lines; ++k) log_line(lines[k]);
+								if (lines.size() > max_lines) log_line("  ... and " + std::to_string(lines.size() - max_lines) + " more");
 							}
 						});
 					store.replace(std::move(list), c.root, user);
