@@ -97,7 +97,8 @@ namespace lbz::mb
 	bool has_synced();
 	bool is_syncing();
 	// only_new: download the items of collections not synced before; the others keep what was cached.
-	void sync(bool interactive, bool only_new = false);
+	// only_id: download only that collection; the others keep what was cached.
+	void sync(bool interactive, bool only_new = false, const std::string& only_id = {});
 	// The last sync's outcome ("Synced ..." or "Sync failed: ..."), empty before the first one.
 	std::string last_sync_result();
 	// Names of the collections holding the recording or the release, each once.

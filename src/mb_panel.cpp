@@ -545,7 +545,7 @@ namespace lbz::mb
 				case cmd_play: play(true); break;
 				case cmd_send: play(false); break;
 				case cmd_open: open_entity("collection", id); break;
-				case cmd_sync: sync(true); break;
+				case cmd_sync: sync(true, false, id); break;
 				case cmd_sync_new: sync(true, true); break;
 				case cmd_delete: delete_collection(id); break;
 				case cmd_item_play: activate_item(m_items.GetNextItem(-1, LVNI_SELECTED)); break;

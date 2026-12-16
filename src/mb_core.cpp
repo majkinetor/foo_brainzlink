@@ -866,7 +866,7 @@ namespace lbz::mb
 		return store.names_for(recording, release);
 	}
 
-	void sync(bool interactive, bool only_new)
+	void sync(bool interactive, bool only_new, const std::string& only_id)
 	{
 		if (!signed_in())
 		{
@@ -883,13 +883,20 @@ namespace lbz::mb
 		notify_views();
 		context c = make_context();
 		std::string user = user_name();
-		// What a sync of new collections keeps: the cached collections of this account, by id.
+		// What a sync of new collections, or of one collection, keeps: the cached collections of this
+		// account, by id (all but the one being synced).
+		const bool only_one = !only_id.empty();
 		std::map<std::string, collection> cached;
-		if (only_new)
-			for (auto& x : collections()) cached.emplace(x.id, std::move(x));
+		std::string one_name = only_id;
+		if (only_new || only_one)
+			for (auto& x : collections())
+			{
+				if (x.id == only_id) one_name = x.name;
+				else cached.emplace(x.id, std::move(x));
+			}
 
-		log_line(std::string(only_new ? "Sync of new collections" : "Sync") + " started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
-		std::thread([c, user, interactive, only_new, cached = std::move(cached)]() mutable
+		log_line(std::string(only_one ? "Sync of \"" + one_name + "\"" : only_new ? "Sync of new collections" : "Sync") + " started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
+		std::thread([c, user, interactive, only_new, only_id, cached = std::move(cached)]() mutable
 			{
 				std::string error;
 				const auto t0 = gate::clock::now();
@@ -918,6 +925,19 @@ namespace lbz::mb
 						std::string names;
 						for (const auto& x : list) names += (names.empty() ? "" : ", ") + x.name + " (" + x.type + ")";
 						log_line("Found " + std::to_string(list.size()) + " recording and release collection(s)" + (names.empty() ? "" : ": " + names));
+					}
+					// Syncing one collection: the others not synced before stay out, as they were.
+					if (!only_id.empty())
+					{
+						bool found = false;
+						std::vector<collection> keep;
+						for (auto& x : list)
+						{
+							if (x.id == only_id) found = true;
+							if (x.id == only_id || cached.count(x.id)) keep.push_back(std::move(x));
+						}
+						if (!found) throw std::runtime_error("the collection is no longer on MusicBrainz");
+						list = std::move(keep);
 					}
 
 					// Every collection's pages, several at once (the gate paces their starts): first each
@@ -961,7 +981,7 @@ namespace lbz::mb
 						}
 						else first.push_back({ i, 0 });
 					}
-					if (only_new) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + " new one(s)");
+					if (only_new || !only_id.empty()) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + (only_id.empty() ? " new one(s)" : "")));
 					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
 					for (const auto& p : first)
 						log_line(list[p.coll].name + ": " + std::to_string(p.total) + " " + list[p.coll].type + "(s), " + std::to_string((p.total + 99) / 100) + " page(s)");
@@ -977,7 +997,9 @@ namespace lbz::mb
 					size_t new_items = 0;
 					for (const auto& p : first) new_items += p.total;
 					// what the popup and the preferences say
-					const std::string what = only_new
+					const std::string what = !only_id.empty() && !first.empty()
+						? "\"" + list[first[0].coll].name + "\" with " + std::to_string(new_items) + " item(s)"
+						: only_new
 						? std::to_string(first.size()) + " new collection(s) with " + std::to_string(new_items) + " item(s); " + std::to_string(kept) + " already synced kept as they were"
 						: std::to_string(n) + " recording and release collection(s) with " + std::to_string(items) + " item(s)";
 					// How much of each collection the Media Library has (the index is main thread only).
