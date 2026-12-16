@@ -64,7 +64,8 @@ namespace lbz
 	static bool is_uuid(const char* mbid)
 	{
 		if (mbid == nullptr) return false;
-		regex rx("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$");
+		// Any letter case: taggers that title-case every field write "3d399feb-...-B441-...".
+		static const regex rx("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", regex::icase);
 		return regex_search(mbid, rx);
 	}
 
