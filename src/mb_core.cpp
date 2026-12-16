@@ -981,7 +981,7 @@ namespace lbz::mb
 						}
 						else first.push_back({ i, 0 });
 					}
-					if (only_new || !only_id.empty()) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + (only_id.empty() ? " new one(s)" : "")));
+					if (only_new || !only_id.empty()) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + (only_id.empty() ? " new one(s)" : ""));
 					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
 					for (const auto& p : first)
 						log_line(list[p.coll].name + ": " + std::to_string(p.total) + " " + list[p.coll].type + "(s), " + std::to_string((p.total + 99) / 100) + " page(s)");
