@@ -658,13 +658,19 @@ namespace lbz::mb
 		void ensure_local()
 		{
 			if (!local.dirty) return;
+			// Before the Media Library has loaded it lists only part of itself (or nothing), and loading
+			// does not report the items as added: build nothing until on_library_initialized marks the
+			// index dirty again. Every panel row asks, so say so only once.
+			if (!library_manager_v4::get()->is_initialized())
+			{
+				static bool said = false;
+				if (!said) { said = true; log_line("Media Library still loading: the index waits for it"); }
+				return;
+			}
 			const auto t0 = gate::clock::now();
 			local.recordings.clear();
 			local.releases.clear();
 			metadb_handle_list all;
-			// Before the Media Library has loaded it lists only part of itself (or nothing), and loading
-			// does not report the items as added: keep the index dirty until on_library_initialized.
-			const bool ready = library_manager_v4::get()->is_initialized();
 			library_manager::get()->get_all_items(all);
 			for (size_t i = 0; i < all.get_count(); ++i)
 			{
@@ -673,8 +679,8 @@ namespace lbz::mb
 				if (const char* r = recording_mbid(info->info())) local.recordings[r].add_item(all[i]);
 				if (const char* r = release_mbid(info->info())) local.releases[r].add_item(all[i]);
 			}
-			local.dirty = !ready;
-			log_line(std::string(ready ? "" : "(Media Library still loading) ") + "Media Library index: " + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
+			local.dirty = false;
+			log_line(std::string("Media Library index: ") + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
 		}
 
 		class library_watch : public library_callback_v2
