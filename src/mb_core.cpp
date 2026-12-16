@@ -676,8 +676,10 @@ namespace lbz::mb
 			{
 				metadb_info_container::ptr info;
 				if (!all[i]->get_info_ref(info)) continue;
-				if (const char* r = recording_mbid(info->info())) local.recordings[r].add_item(all[i]);
-				if (const char* r = release_mbid(info->info())) local.releases[r].add_item(all[i]);
+				// Taggers that title-case every field write MBIDs as "3d399feb-...-B441-..."; MusicBrainz sends lowercase.
+				const auto lower = [](const char* r) { std::string s(r); for (auto& c : s) c = (char)tolower((unsigned char)c); return s; };
+				if (const char* r = recording_mbid(info->info())) local.recordings[lower(r)].add_item(all[i]);
+				if (const char* r = release_mbid(info->info())) local.releases[lower(r)].add_item(all[i]);
 			}
 			local.dirty = false;
 			log_line(std::string("Media Library index: ") + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
