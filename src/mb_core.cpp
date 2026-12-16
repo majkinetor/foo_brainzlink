@@ -662,6 +662,9 @@ namespace lbz::mb
 			local.recordings.clear();
 			local.releases.clear();
 			metadb_handle_list all;
+			// Before the Media Library has loaded it lists only part of itself (or nothing), and loading
+			// does not report the items as added: keep the index dirty until on_library_initialized.
+			const bool ready = library_manager_v4::get()->is_initialized();
 			library_manager::get()->get_all_items(all);
 			for (size_t i = 0; i < all.get_count(); ++i)
 			{
@@ -670,13 +673,15 @@ namespace lbz::mb
 				if (const char* r = recording_mbid(info->info())) local.recordings[r].add_item(all[i]);
 				if (const char* r = release_mbid(info->info())) local.releases[r].add_item(all[i]);
 			}
-			local.dirty = false;
-			log_line("Media Library index: " + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
+			local.dirty = !ready;
+			log_line(std::string(ready ? "" : "(Media Library still loading) ") + "Media Library index: " + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
 		}
 
-		class library_watch : public library_callback
+		class library_watch : public library_callback_v2
 		{
 		public:
+			void on_library_initialized() override { mark(); }
+			void on_items_modified_v2(metadb_handle_list_cref items, metadb_io_callback_v2_data&) override { on_items_modified(items); }
 			void on_items_added(metadb_handle_list_cref) override { mark(); }
 			void on_items_removed(metadb_handle_list_cref) override { mark(); }
 			void on_items_modified(metadb_handle_list_cref) override
