@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "musicbrainz.h"
+#include "ufid.h"
 #include <winhttp.h>
 #include <algorithm>
 #include <atomic>
@@ -1192,7 +1193,7 @@ namespace lbz::mb
 	{
 		const char* mbid = info.meta_get("MUSICBRAINZ_TRACKID", 0);
 		if (!is_uuid(mbid)) mbid = info.meta_get("MUSICBRAINZ TRACK ID", 0);
-		return is_uuid(mbid) ? mbid : nullptr;
+		return is_uuid(mbid) ? mbid : ufid::recording_for(info);
 	}
 
 	const char* release_mbid(const file_info& info)
@@ -1270,6 +1271,12 @@ namespace lbz::mb
 	void unregister_view(HWND wnd)
 	{
 		views.erase(std::remove(views.begin(), views.end(), wnd), views.end());
+	}
+
+	void local_changed()
+	{
+		local.dirty = true;
+		notify_views();
 	}
 
 	void notify_views()

@@ -8,6 +8,7 @@
    - A release counts as in the Media Library when its MBID matches in any letter case, or when another edition of the album (same release group) is there
    - `Add release to MusicBrainz...` opens the release editor filled in from an album's tags
    - `Playback > MusicBrainz > Log` shows sign-in, syncs, requests and collection changes
+2. MP3s tagged by Picard: the recording MBID is read from the file's UFID frame, which foobar2000 does not show, so love/hate, listens and collections work without a `MUSICBRAINZ_TRACKID` tag
 
 ## v1.0.0
 - Renamed to "BrainzLink"; the DLL is now `foo_brainzlink.dll` (remove the old ListenBrainz 2 component to avoid double submissions)

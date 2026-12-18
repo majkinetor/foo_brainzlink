@@ -129,6 +129,8 @@ namespace lbz::mb
 	void register_view(HWND wnd);
 	void unregister_view(HWND wnd);
 	void notify_views();
+	// Recording or release MBIDs of Media Library tracks changed: rebuild the index, refresh the views.
+	void local_changed();
 
 	// ---- log -------------------------------------------------------------------
 

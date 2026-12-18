@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "http_task.h"
+#include "ufid.h"
 
 #include <thread>
 
@@ -41,6 +42,7 @@ namespace lbz
 
 		void on_playback_new_track(metadb_handle_ptr handle) override
 		{
+			ufid::learn(handle);
 			m_counter = 0;
 			const double length = handle->get_length();
 			if (length >= 5.0 && prefs::check_enabled.get_value())
@@ -187,6 +189,7 @@ namespace lbz
 				{
 					const char* value = info.meta_get(primary.c_str(), 0);
 					if (!is_uuid(value)) value = info.meta_get(secondary.c_str(), 0);
+					if (!is_uuid(value) && name == "recording_mbid") value = ufid::recording_for(info);
 					if (is_uuid(value))
 					{
 						additional_info[name] = value;

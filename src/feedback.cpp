@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "foobar2000/SDK/coreDarkMode.h"
+#include "ufid.h"
 #include <algorithm>
 #include <atomic>
 #include <set>
@@ -80,7 +81,7 @@ namespace lbz
 		{
 			const char* mbid = info.meta_get("MUSICBRAINZ_TRACKID", 0);
 			if (!is_uuid(mbid)) mbid = info.meta_get("MUSICBRAINZ TRACK ID", 0);
-			return is_uuid(mbid) ? mbid : nullptr;
+			return is_uuid(mbid) ? mbid : ufid::recording_for(info);
 		}
 
 		// ---- file tag ---------------------------------------------------------
@@ -254,6 +255,7 @@ namespace lbz
 			size_t no_mbid = 0;
 			for (size_t i = 0; i < items.get_count(); ++i)
 			{
+				ufid::learn(items[i]);
 				const file_info& info = items[i]->get_info_ref()->info();
 				const char* mbid = get_mbid(info);
 				if (!mbid) { ++no_mbid; continue; }
