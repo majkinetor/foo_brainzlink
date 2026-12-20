@@ -142,6 +142,7 @@ namespace lbz::mb
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_COLLECTIONS, NM_DBLCLK, OnCollectionDblClk)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, NM_DBLCLK, OnItemDblClk)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, NM_CUSTOMDRAW, OnItemCustomDraw)
+				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, LVN_GETDISPINFOW, OnItemDispInfo)
 			END_MSG_MAP()
 
 		private:
@@ -281,6 +282,7 @@ namespace lbz::mb
 			{
 				m_list = collections();
 				m_info.clear();
+				m_items_info = nullptr;
 				for (const auto& c : m_list)
 				{
 					coll_info info;
@@ -412,15 +414,13 @@ namespace lbz::mb
 				}
 
 				m_items.SetRedraw(FALSE);
-				m_items.DeleteAllItems();
+				// A virtual list: rows are asked for (OnItemDispInfo) only when shown.
+				m_items_info = info;
+				m_items.SetItemState(-1, 0, LVIS_SELECTED);
+				m_items.SetItemCount(0); // drops what the list shows, even when the count stays the same
+				m_items.SetItemCount((int)m_rows.size());
 				for (size_t row = 0; row < m_rows.size(); ++row)
-				{
-					const auto& it = info->items[m_rows[row].index];
-					m_items.InsertItem((int)row, it.title.c_str());
-					m_items.SetItemText((int)row, 1, it.artist.c_str());
-					m_items.SetItemText((int)row, 2, it.local ? L"Yes" : L"Missing");
 					if (m_rows[row].index < was_selected.size() && was_selected[m_rows[row].index]) m_items.SetItemState((int)row, LVIS_SELECTED, LVIS_SELECTED);
-				}
 				m_items.SetRedraw(TRUE);
 				m_items.Invalidate();
 				GetDlgItem(IDC_MB_PANEL_PLAY).EnableWindow(any_local);
@@ -456,7 +456,10 @@ namespace lbz::mb
 				if (m_filling || !(nm->uChanged & LVIF_STATE) || !(nm->uNewState & LVIS_SELECTED)) return 0;
 				if (nm->iItem >= 0 && (size_t)nm->iItem < m_coll_rows.size())
 				{
-					m_selected = m_list[m_coll_rows[nm->iItem]].id;
+					// A right-click or a click on the collection already shown selects it again: nothing to refill.
+					const std::string& id = m_list[m_coll_rows[nm->iItem]].id;
+					if (id == m_selected && id == m_items_of) return 0;
+					m_selected = id;
 					fill_items();
 				}
 				return 0;
@@ -517,6 +520,17 @@ namespace lbz::mb
 				const auto& it = c->items[m_rows[row].index];
 				if (m_rows[row].local) fill_playlist(*c, true, it.mbid);
 				else open_entity(c->type.c_str(), it.mbid);
+			}
+
+			LRESULT OnItemDispInfo(LPNMHDR hdr)
+			{
+				auto di = reinterpret_cast<NMLVDISPINFOW*>(hdr);
+				const size_t row = (size_t)di->item.iItem;
+				if (!(di->item.mask & LVIF_TEXT) || !m_items_info || row >= m_rows.size() || !di->item.pszText || di->item.cchTextMax <= 0) return 0;
+				const auto& it = m_items_info->items[m_rows[row].index];
+				const wchar_t* text = di->item.iSubItem == 0 ? it.title.c_str() : di->item.iSubItem == 1 ? it.artist.c_str() : it.local ? L"Yes" : L"Missing";
+				wcsncpy_s(di->item.pszText, di->item.cchTextMax, text, _TRUNCATE);
+				return 0;
 			}
 
 			LRESULT OnItemCustomDraw(LPNMHDR hdr)
@@ -647,6 +661,7 @@ namespace lbz::mb
 			std::vector<coll_info> m_info;        // parallel to m_list
 			std::vector<size_t> m_coll_rows;      // collection list row -> m_list index
 			std::vector<row_t> m_rows;            // item list row -> item
+			const coll_info* m_items_info = nullptr; // what m_rows index into
 			std::vector<std::wstring> m_words;    // the search, lowercase
 			sort_t m_coll_sort, m_item_sort;
 			std::string m_selected, m_items_of;
