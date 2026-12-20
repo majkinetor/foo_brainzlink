@@ -100,6 +100,8 @@ namespace lbz::mb
 	std::vector<collection> collections();
 	bool has_synced();
 	bool is_syncing();
+	// "page 3/40" while a sync downloads collection pages; empty otherwise.
+	std::string sync_progress();
 	// only_new: download the items of collections not synced before; the others keep what was cached.
 	// only_id: download only that collection; the others keep what was cached.
 	void sync(bool interactive, bool only_new = false, const std::string& only_id = {});

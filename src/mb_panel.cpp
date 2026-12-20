@@ -188,6 +188,7 @@ namespace lbz::mb
 				unregister_view(m_hWnd);
 				KillTimer(1);
 				KillTimer(2);
+				KillTimer(3);
 			}
 
 			int dlu(int x)
@@ -242,6 +243,14 @@ namespace lbz::mb
 
 			void OnTimer(UINT_PTR id)
 			{
+				if (id == 3)
+				{
+					// Sync progress, until the sync is done (its end reloads the panel).
+					if (!is_syncing()) { KillTimer(3); return; }
+					const std::string p = sync_progress();
+					pfc::setWindowText(GetDlgItem(IDC_MB_PANEL_STATUS), p.empty() ? "Syncing..." : ("Syncing " + p).c_str());
+					return;
+				}
 				if (id != 1 && id != 2) return;
 				KillTimer(id);
 				if (id == 1) reload();
@@ -295,7 +304,7 @@ namespace lbz::mb
 
 				std::string status;
 				if (!signed_in()) status = "Sign in: Preferences > Tools > BrainzLink > MusicBrainz";
-				else if (is_syncing()) status = "Syncing...";
+				else if (is_syncing()) { status = "Syncing..."; SetTimer(3, 500); }
 				else if (!has_synced()) status = "Not synced yet: click Sync";
 				else status = user_name() + ": " + std::to_string(m_list.size()) + " collection(s)";
 				pfc::setWindowText(GetDlgItem(IDC_MB_PANEL_STATUS), status.c_str());

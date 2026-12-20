@@ -619,6 +619,7 @@ namespace lbz::mb
 		store_t store(guids::store);
 
 		std::atomic<bool> syncing{ false };
+		std::atomic<size_t> sync_pages_done{ 0 }, sync_pages_total{ 0 }; // progress of the running sync
 		std::mutex sync_result_mutex;
 		std::string sync_result; // the last sync's outcome, for the preferences page
 
@@ -876,6 +877,13 @@ namespace lbz::mb
 		return syncing.load();
 	}
 
+	std::string sync_progress()
+	{
+		const size_t total = sync_pages_total.load();
+		if (!syncing.load() || total == 0) return {};
+		return "page " + std::to_string((std::min)(sync_pages_done.load(), total)) + "/" + std::to_string(total);
+	}
+
 	std::string last_sync_result()
 	{
 		std::lock_guard<std::mutex> lock(sync_result_mutex);
@@ -1027,6 +1035,7 @@ namespace lbz::mb
 								p.items.push_back(std::move(it));
 							}
 							p.total = r[coll.type + "-count"].is_number_integer() ? r[coll.type + "-count"].get<size_t>() : 0;
+							++sync_pages_done;
 						};
 					std::vector<page> first, rest;
 					size_t kept = 0;
@@ -1041,11 +1050,14 @@ namespace lbz::mb
 						else first.push_back({ i, 0 });
 					}
 					if (only_new || !only_id.empty()) log_line("Kept " + std::to_string(kept) + " synced collection(s), downloading " + std::to_string(first.size()) + (only_id.empty() ? " new one(s)" : ""));
+					sync_pages_done = 0;
+					sync_pages_total = first.size(); // the first page of each tells how many more there are
 					run_parallel(first.size(), [&](size_t i) { fetch(first[i]); });
 					for (const auto& p : first)
 						log_line(list[p.coll].name + ": " + std::to_string(p.total) + " " + list[p.coll].type + "(s), " + std::to_string((p.total + 99) / 100) + " page(s)");
 					for (const auto& p : first)
 						for (size_t offset = 100; offset < p.total; offset += 100) rest.push_back({ p.coll, (int)offset });
+					sync_pages_total = first.size() + rest.size();
 					run_parallel(rest.size(), [&](size_t i) { fetch(rest[i]); });
 					for (auto* pages : { &first, &rest })
 						for (auto& p : *pages)
@@ -1099,6 +1111,7 @@ namespace lbz::mb
 					error = e.what();
 				}
 				if (!error.empty()) set_sync_result("Sync failed: " + error);
+				sync_pages_total = 0;
 				syncing = false;
 				changed();
 				if (!error.empty())
