@@ -18,6 +18,9 @@ namespace lbz
 			static constexpr const char* str_feedback_tag = "LBLOVE";
 			static constexpr bool check_radio = false;
 			static constexpr int int_radio_seconds = 60;
+			static constexpr const char* str_radio_tags = "radio";
+			static constexpr bool check_file_tags = false;
+			static constexpr const char* str_file_tags = "GENRE";
 
 			static constexpr const char* str_user_token = "";
 			static constexpr const char* str_api_url = "https://api.listenbrainz.org/1";
@@ -37,6 +40,9 @@ namespace lbz
 		extern cfg_string str_feedback_tag;
 		extern cfg_bool check_radio;
 		extern cfg_int int_radio_seconds;
+		extern cfg_string str_radio_tags;
+		extern cfg_bool check_file_tags;
+		extern cfg_string str_file_tags;
 
 		extern cfg_string str_user_token;
 		extern cfg_string str_api_url;

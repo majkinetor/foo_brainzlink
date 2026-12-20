@@ -37,7 +37,7 @@ namespace lbz
 	public:
 		uint32_t get_flags() override
 		{
-			return flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_dynamic_info_track;
+			return flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_dynamic_info | flag_on_playback_dynamic_info_track;
 		}
 
 		void on_playback_new_track(metadb_handle_ptr handle) override
@@ -48,6 +48,9 @@ namespace lbz
 			const double length = handle->get_length();
 			// A stream has no length: its songs come from the station's title updates.
 			m_radio = length <= 0.0 && prefs::check_enabled.get_value() && prefs::check_radio.get_value();
+			m_station.clear();
+			m_station_dumped = false;
+			if (m_radio) m_station = station_of(handle->get_info_ref()->info(), true);
 			if (length >= 5.0 && prefs::check_enabled.get_value())
 			{
 				const size_t half = static_cast<size_t>(std::round(length / 2));
@@ -86,10 +89,24 @@ namespace lbz
 			}
 		}
 
-		void on_playback_dynamic_info(const file_info&) override {}
+		void on_playback_dynamic_info(const file_info& info) override
+		{
+			if (m_radio && m_station.empty()) m_station = station_of(info, false);
+		}
 		void on_playback_dynamic_info_track(const file_info& info) override
 		{
 			if (!m_radio) return;
+			if (m_station.empty()) m_station = station_of(info, false);
+			if (m_station.empty() && !m_station_dumped)
+			{
+				// Where the station name lives is not documented: show what the stream gave.
+				m_station_dumped = true;
+				PFC_string_formatter s;
+				s << "Radio: station name not found; stream fields:";
+				for (size_t i = 0; i < info.meta_get_count(); ++i) s << " " << info.meta_enum_name(i) << "=" << info.meta_enum_value(i, 0) << ";";
+				for (size_t i = 0; i < info.info_get_count(); ++i) s << " " << info.info_enum_name(i) << "=" << info.info_enum_value(i) << ";";
+				spam(s);
+			}
 			radio_song song = parse_radio(info);
 			if (song.artist == m_song.artist && song.title == m_song.title) return;
 			song.listened_at = pfc::fileTimeWtoU(pfc::fileTimeNow());
@@ -130,6 +147,71 @@ namespace lbz
 			return song;
 		}
 
+		// The station name of a stream. A stream's static info or its playlist entry give it as the
+		// title before any song plays (with_title), Shoutcast/Icecast as icy-name.
+		static std::string station_of(const file_info& info, bool with_title)
+		{
+			for (const char* name : { "icy-name", "icy_name", "station" })
+			{
+				const char* v = info.meta_get(name, 0);
+				if (v && *v) return trim(v);
+				v = info.info_get(name);
+				if (v && *v) return trim(v);
+			}
+			if (with_title && !info.meta_exists("artist"))
+			{
+				const char* v = info.meta_get("title", 0);
+				if (v && *v) return trim(v);
+			}
+			return {};
+		}
+
+		// ListenBrainz takes at most 50 tags of at most 64 characters each.
+		static void add_tag(json& tags, std::string t)
+		{
+			t = trim(t);
+			if (t.size() > 64) t.resize(64);
+			if (t.empty() || tags.size() >= 50) return;
+			for (const auto& x : tags) if (x.get<std::string>() == t) return;
+			tags.push_back(t);
+		}
+
+		static std::vector<std::string> split_commas(const std::string& all)
+		{
+			std::vector<std::string> out;
+			size_t start = 0;
+			while (start <= all.size())
+			{
+				size_t end = all.find_first_of(",;", start);
+				if (end == std::string::npos) end = all.size();
+				out.push_back(trim(all.substr(start, end - start)));
+				start = end + 1;
+			}
+			return out;
+		}
+
+		static json radio_tags()
+		{
+			json tags = json::array();
+			for (const auto& t : split_commas(prefs::str_radio_tags.get_ptr())) add_tag(tags, t);
+			return tags;
+		}
+
+		// Every value of the file tags named in the preferences (GENRE by default).
+		static json file_tags(const file_info& info)
+		{
+			json tags = json::array();
+			if (!prefs::check_file_tags.get_value()) return tags;
+			for (const auto& field : split_commas(prefs::str_file_tags.get_ptr()))
+			{
+				if (field.empty()) continue;
+				const size_t idx = info.meta_find(field.c_str());
+				if (idx == SIZE_MAX) continue;
+				for (size_t i = 0; i < info.meta_enum_value_count(idx); ++i) add_tag(tags, info.meta_enum_value(idx, i));
+			}
+			return tags;
+		}
+
 		static size_t radio_seconds()
 		{
 			const t_int64 s = prefs::int_radio_seconds.get_value();
@@ -148,6 +230,9 @@ namespace lbz
 			json additional_info = json::object();
 			const char* path = handle->get_path();
 			if (path && (strncmp(path, "http://", 7) == 0 || strncmp(path, "https://", 8) == 0)) additional_info["origin_url"] = path;
+			if (!m_station.empty()) additional_info["music_service_name"] = m_station;
+			json tags = radio_tags();
+			if (!tags.empty()) additional_info["tags"] = tags;
 			add_client_details(additional_info);
 			track_metadata["additional_info"] = additional_info;
 
@@ -284,6 +369,9 @@ namespace lbz
 				}
 			}
 
+			json tags = file_tags(info);
+			if (!tags.empty()) additional_info["tags"] = tags;
+
 			const double length = info.get_length();
 			if (length > 0.0)
 			{
@@ -368,6 +456,8 @@ namespace lbz
 		titleformat_object::ptr m_obj;
 		bool m_radio = false;
 		radio_song m_song;
+		std::string m_station;
+		bool m_station_dumped = false;
 	};
 
 	FB2K_SERVICE_FACTORY(lbz_play_callback_static);
