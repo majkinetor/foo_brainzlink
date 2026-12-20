@@ -117,29 +117,15 @@ namespace lbz
 			return s.substr(a, s.find_last_not_of(" \t") - a + 1);
 		}
 
-		// Artist and title of a station's title update. Streams with separate ARTIST and TITLE
-		// (Ogg, HLS) give them as they are; Shoutcast/Icecast send one "Artist - Title" string.
-		// Updates without both parts (station name, jingles, ads) give an empty song.
+		// Artist and title of a station's title update; foobar2000 splits Shoutcast/Icecast
+		// "Artist - Title" itself. Updates without both (station name, jingles, ads) give an empty song.
 		static radio_song parse_radio(const file_info& info)
 		{
 			radio_song song;
 			const char* artist = info.meta_get("artist", 0);
 			const char* title = info.meta_get("title", 0);
-			if (artist && title)
-			{
-				song.artist = trim(artist);
-				song.title = trim(title);
-			}
-			else if (title)
-			{
-				const std::string t = title;
-				const size_t sep = t.find(" - ");
-				if (sep != std::string::npos)
-				{
-					song.artist = trim(t.substr(0, sep));
-					song.title = trim(t.substr(sep + 3));
-				}
-			}
+			if (artist) song.artist = trim(artist);
+			if (title) song.title = trim(title);
 			if (song.artist.empty() || song.title.empty()) return {};
 			return song;
 		}

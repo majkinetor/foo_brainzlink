@@ -140,7 +140,7 @@ Also sent when present: album artist, album, date, track/disc numbers and totals
 
 With `Internet radio` on, each song a station announces is shown as playing now on ListenBrainz and submitted once you have heard it for the set number of seconds. Paused time does not count.
 
-- The station must send the artist and title, as `Artist - Title` or as separate fields
+- The station must send the artist and title
 - Announcements without both (the station name, jingles, ads) are skipped
 - The Media Library only setting does not apply; the skip query does
 - The stream URL is sent with the listen
