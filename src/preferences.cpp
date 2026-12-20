@@ -14,6 +14,8 @@ namespace lbz
 		cfg_bool check_feedback_sync(guids::check_feedback_sync, defaults::check_feedback_sync);
 		cfg_bool check_feedback_tag(guids::check_feedback_tag, defaults::check_feedback_tag);
 		cfg_string str_feedback_tag(guids::str_feedback_tag, defaults::str_feedback_tag);
+		cfg_bool check_radio(guids::check_radio, defaults::check_radio);
+		cfg_int int_radio_seconds(guids::int_radio_seconds, defaults::int_radio_seconds);
 
 		cfg_string str_user_token(guids::str_user_token, defaults::str_user_token);
 		cfg_string str_api_url(guids::str_api_url, defaults::str_api_url);
@@ -32,6 +34,7 @@ namespace lbz
 		BEGIN_MSG_MAP_EX(lbz_preferences_page_instance)
 			MSG_WM_INITDIALOG(OnInitDialog)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_FEEDBACK_TAG, OnChanged)
+			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_RADIO_SECONDS, OnChanged)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_RETURN, OnLinkClick)
 		END_MSG_MAP()
@@ -67,6 +70,13 @@ namespace lbz
 			m_check_skip = GetDlgItem(IDC_CHECK_SKIP);
 			m_check_skip.SetCheck(prefs::check_skip.get_value());
 			m_check_skip.EnableWindow(enabled);
+
+			m_check_radio = GetDlgItem(IDC_CHECK_RADIO);
+			m_check_radio.SetCheck(prefs::check_radio.get_value());
+			m_check_radio.EnableWindow(enabled);
+			m_edit_radio_seconds = GetDlgItem(IDC_EDIT_RADIO_SECONDS);
+			SetDlgItemInt(IDC_EDIT_RADIO_SECONDS, static_cast<UINT>(prefs::int_radio_seconds.get_value()), FALSE);
+			m_edit_radio_seconds.EnableWindow(enabled && prefs::check_radio.get_value());
 
 			m_check_feedback_selection = GetDlgItem(IDC_CHECK_FEEDBACK_SELECTION);
 			m_check_feedback_selection.SetCheck(prefs::check_feedback_selection.get_value());
@@ -105,6 +115,8 @@ namespace lbz
 				if (m_check_library.IsChecked() != prefs::check_library.get_value()) return true;
 				if (m_check_client_details.IsChecked() != prefs::check_client_details.get_value()) return true;
 				if (m_check_skip.IsChecked() != prefs::check_skip.get_value()) return true;
+				if (m_check_radio.IsChecked() != prefs::check_radio.get_value()) return true;
+				if (static_cast<t_int64>(GetDlgItemInt(IDC_EDIT_RADIO_SECONDS, nullptr, FALSE)) != prefs::int_radio_seconds.get_value()) return true;
 				if (m_check_feedback_selection.IsChecked() != prefs::check_feedback_selection.get_value()) return true;
 				if (m_check_feedback_sync.IsChecked() != prefs::check_feedback_sync.get_value()) return true;
 				if (m_check_feedback_tag.IsChecked() != prefs::check_feedback_tag.get_value()) return true;
@@ -127,6 +139,8 @@ namespace lbz
 			prefs::check_library = m_check_library.IsChecked();
 			prefs::check_client_details = m_check_client_details.IsChecked();
 			prefs::check_skip = m_check_skip.IsChecked();
+			prefs::check_radio = m_check_radio.IsChecked();
+			prefs::int_radio_seconds = GetDlgItemInt(IDC_EDIT_RADIO_SECONDS, nullptr, FALSE);
 			prefs::check_feedback_selection = m_check_feedback_selection.IsChecked();
 			prefs::check_feedback_sync = m_check_feedback_sync.IsChecked();
 			prefs::check_feedback_tag = m_check_feedback_tag.IsChecked();
@@ -146,6 +160,8 @@ namespace lbz
 			m_edit_user_token.EnableWindow(enabled);
 			m_edit_api_url.EnableWindow(enabled);
 			m_edit_query.EnableWindow(enabled && m_check_skip.IsChecked());
+			m_check_radio.EnableWindow(enabled);
+			m_edit_radio_seconds.EnableWindow(enabled && m_check_radio.IsChecked());
 			m_edit_feedback_tag.EnableWindow(m_check_feedback_tag.IsChecked());
 
 			m_callback->on_state_changed();
@@ -158,6 +174,8 @@ namespace lbz
 			m_check_library.SetCheck(prefs::defaults::check_library);
 			m_check_client_details.SetCheck(prefs::defaults::check_client_details);
 			m_check_skip.SetCheck(prefs::defaults::check_skip);
+			m_check_radio.SetCheck(prefs::defaults::check_radio);
+			SetDlgItemInt(IDC_EDIT_RADIO_SECONDS, prefs::defaults::int_radio_seconds, FALSE);
 			m_check_feedback_selection.SetCheck(prefs::defaults::check_feedback_selection);
 			m_check_feedback_sync.SetCheck(prefs::defaults::check_feedback_sync);
 			m_check_feedback_tag.SetCheck(prefs::defaults::check_feedback_tag);
@@ -175,8 +193,8 @@ namespace lbz
 		}
 
 	private:
-		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first;
-		CEdit m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
+		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio;
+		CEdit m_edit_radio_seconds, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;
 	};

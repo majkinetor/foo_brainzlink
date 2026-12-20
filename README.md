@@ -9,6 +9,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 ## Features
 
 - **Listen submission** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
+- **[Internet radio](#internet-radio)**: submits the songs a station announces, when turned on.
 - **Offline cache**: failed listens are stored and resubmitted later.
 - **Love / hate** the playing or selected tracks from the `Playback > ListenBrainz` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
 - **Sync** your loves/hates from ListenBrainz at startup or on demand.
@@ -35,6 +36,7 @@ Download the `.fb2k-component` from the [releases](https://github.com/majkinetor
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
+- **Internet radio: submit songs played for at least N seconds**: off by default, 60 seconds. See [Internet radio](#internet-radio).
 - **Love / hate**: make the commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
 
 ### MusicBrainz preferences
@@ -130,9 +132,18 @@ The tracks must be of one album. Tracks already tagged with one release offer to
 - The track is at least 5 seconds long and has `ARTIST` and `TITLE`
 - You listened to half of it or 4 minutes, whichever comes first
 - Submission was enabled at start and at submission time
-- Streams and tracks of unknown length are not submitted
+- Streams and tracks of unknown length are not submitted, except [internet radio](#internet-radio) songs
 
 Also sent when present: album artist, album, date, track/disc numbers and totals, ISRC, the MusicBrainz artist, track, album, release group, release track and work IDs, and the duration. Artist and work MBIDs send all values; `ARTIST` sends the first value unless set otherwise; other tags send the first value.
+
+### Internet radio
+
+With `Internet radio` on, each song a station announces is shown as playing now on ListenBrainz and submitted once you have heard it for the set number of seconds. Paused time does not count.
+
+- The station must send the artist and title, as `Artist - Title` or as separate fields
+- Announcements without both (the station name, jingles, ads) are skipped
+- The Media Library only setting does not apply; the skip query does
+- The stream URL is sent with the listen
 
 ## Notes
 

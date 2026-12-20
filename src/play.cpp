@@ -37,14 +37,17 @@ namespace lbz
 	public:
 		uint32_t get_flags() override
 		{
-			return flag_on_playback_new_track | flag_on_playback_time;
+			return flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_dynamic_info_track;
 		}
 
 		void on_playback_new_track(metadb_handle_ptr handle) override
 		{
 			ufid::learn(handle);
 			m_counter = 0;
+			m_song = {};
 			const double length = handle->get_length();
+			// A stream has no length: its songs come from the station's title updates.
+			m_radio = length <= 0.0 && prefs::check_enabled.get_value() && prefs::check_radio.get_value();
 			if (length >= 5.0 && prefs::check_enabled.get_value())
 			{
 				const size_t half = static_cast<size_t>(std::round(length / 2));
@@ -60,6 +63,15 @@ namespace lbz
 
 		void on_playback_time(double) override
 		{
+			if (m_radio)
+			{
+				if (m_song.artist.empty()) return;
+				m_song.counter++;
+				if (m_song.counter == 2) submit_radio(listen_type::playing_now);
+				else if (m_song.counter == radio_seconds()) submit_radio(listen_type::single);
+				return;
+			}
+
 			if (m_target == SIZE_MAX) return;
 
 			m_counter++;
@@ -75,7 +87,14 @@ namespace lbz
 		}
 
 		void on_playback_dynamic_info(const file_info&) override {}
-		void on_playback_dynamic_info_track(const file_info&) override {}
+		void on_playback_dynamic_info_track(const file_info& info) override
+		{
+			if (!m_radio) return;
+			radio_song song = parse_radio(info);
+			if (song.artist == m_song.artist && song.title == m_song.title) return;
+			song.listened_at = pfc::fileTimeWtoU(pfc::fileTimeNow());
+			m_song = song;
+		}
 		void on_playback_edited(metadb_handle_ptr) override {}
 		void on_playback_pause(bool) override {}
 		void on_playback_seek(double) override {}
@@ -84,7 +103,89 @@ namespace lbz
 		void on_volume_change(float) override {}
 
 	private:
-		bool check_preferences(const metadb_handle_ptr& handle, listen_type type)
+		struct radio_song
+		{
+			std::string artist, title;
+			size_t counter = 0;
+			uint64_t listened_at = 0;
+		};
+
+		static std::string trim(std::string s)
+		{
+			const size_t a = s.find_first_not_of(" \t");
+			if (a == std::string::npos) return {};
+			return s.substr(a, s.find_last_not_of(" \t") - a + 1);
+		}
+
+		// Artist and title of a station's title update. Streams with separate ARTIST and TITLE
+		// (Ogg, HLS) give them as they are; Shoutcast/Icecast send one "Artist - Title" string.
+		// Updates without both parts (station name, jingles, ads) give an empty song.
+		static radio_song parse_radio(const file_info& info)
+		{
+			radio_song song;
+			const char* artist = info.meta_get("artist", 0);
+			const char* title = info.meta_get("title", 0);
+			if (artist && title)
+			{
+				song.artist = trim(artist);
+				song.title = trim(title);
+			}
+			else if (title)
+			{
+				const std::string t = title;
+				const size_t sep = t.find(" - ");
+				if (sep != std::string::npos)
+				{
+					song.artist = trim(t.substr(0, sep));
+					song.title = trim(t.substr(sep + 3));
+				}
+			}
+			if (song.artist.empty() || song.title.empty()) return {};
+			return song;
+		}
+
+		static size_t radio_seconds()
+		{
+			const t_int64 s = prefs::int_radio_seconds.get_value();
+			return s < 5 ? 5 : static_cast<size_t>(s);
+		}
+
+		void submit_radio(listen_type type)
+		{
+			metadb_handle_ptr handle;
+			if (!playback_control::get()->get_now_playing(handle)) return;
+			if (!check_preferences(handle, type, true)) return;
+
+			json track_metadata = json::object();
+			track_metadata["artist_name"] = m_song.artist;
+			track_metadata["track_name"] = m_song.title;
+			json additional_info = json::object();
+			const char* path = handle->get_path();
+			if (path && (strncmp(path, "http://", 7) == 0 || strncmp(path, "https://", 8) == 0)) additional_info["origin_url"] = path;
+			add_client_details(additional_info);
+			track_metadata["additional_info"] = additional_info;
+
+			json j = json::object();
+			j["listen_type"] = type == listen_type::single ? "single" : "playing_now";
+			j["payload"] = json::array();
+			if (type == listen_type::single) j["payload"][0]["listened_at"] = m_song.listened_at;
+			j["payload"][0]["track_metadata"] = track_metadata;
+			if (type == listen_type::single) spam(PFC_string_formatter() << "Radio: submitting " << m_song.artist.c_str() << " - " << m_song.title.c_str());
+
+			std::thread([=]() { http_task(type, j).run(); }).detach();
+		}
+
+		static void add_client_details(json& additional_info)
+		{
+			if (!prefs::check_client_details.get_value()) return;
+			additional_info["media_player"] = "foobar2000";
+			additional_info["media_player_version"] = core_version_info_v2::get()->get_version_as_text();
+			additional_info["submission_client"] = "foo_listenbrainz2";
+			additional_info["submission_client_version"] = component_version;
+		}
+
+		// radio: a stream is never in the Media Library, so that check is left out for it.
+		bool check_preferences(const metadb_handle_ptr& handle, listen_type type, bool radio = false)
 		{
 			const bool report = type == listen_type::single;
 
@@ -96,7 +197,7 @@ namespace lbz
 				return false;
 			}
 
-			if (prefs::check_library.get_value() && !library_manager::get()->is_item_in_library(handle))
+			if (!radio && prefs::check_library.get_value() && !library_manager::get()->is_item_in_library(handle))
 			{
 				if (report) spam("Track not in Media Library. Not submitting.");
 				return false;
@@ -203,12 +304,7 @@ namespace lbz
 				additional_info["duration_ms"] = (unsigned long)round(length * 1000);
 			}
 
-			if (prefs::check_client_details.get_value()) {
-				additional_info["media_player"] = "foobar2000";
-				additional_info["media_player_version"] = core_version_info_v2::get()->get_version_as_text();
-				additional_info["submission_client"] = "foo_listenbrainz2";
-				additional_info["submission_client_version"] = component_version;
-			}
+			add_client_details(additional_info);
 
 			return additional_info;
 		}
@@ -284,6 +380,8 @@ namespace lbz
 		size_t m_target = SIZE_MAX;
 		uint64_t m_listened_at = 0;
 		titleformat_object::ptr m_obj;
+		bool m_radio = false;
+		radio_song m_song;
 	};
 
 	FB2K_SERVICE_FACTORY(lbz_play_callback_static);
