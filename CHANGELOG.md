@@ -8,11 +8,17 @@
    - Sent with the station name, the stream URL and the `Radio listen tags` (`radio` by default)
 2. File tags as ListenBrainz listen tags ([#18](https://github.com/majkinetor/foo_brainzlink/issues/18))
    - `Send as tags the values of` (`GENRE` by default) sends file tag values as listen tags; `split on` (`,;/`) splits a value into several
+3. Public MusicBrainz collections of other editors ([#19](https://github.com/majkinetor/foo_brainzlink/issues/19))
+   - `Follow...` in the collections panel takes a collection link or MBID; followed collections sync with yours and are read-only; right-click `Unfollow` drops one
+   - `Owner` column; sync progress in pages; big collections open instantly
+4. Skip hated tracks ([#21](https://github.com/majkinetor/foo_brainzlink/issues/21))
+   - On/off in the `ListenBrainz` menus; a track you pick to play is not skipped
 
 ### Fixes
 
 1. Crash while syncing MusicBrainz recording collection ([#16](https://github.com/majkinetor/foo_brainzlink/issues/16))
 2. Listens name BrainzLink as their submission client
+3. Love tag update error for missing playlist files ([#20](https://github.com/majkinetor/foo_brainzlink/issues/20))
 
 ## v1.1.0
 1. MusicBrainz collections and links ([#13](https://github.com/majkinetor/foo_brainzlink/issues/13))
