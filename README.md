@@ -28,6 +28,8 @@ Windows 7 and [foobar2000](https://foobar2000.org) v1.5 or later, 32 or 64 bit.
 
 Download the `.fb2k-component` from the [releases](https://github.com/majkinetor/foo_brainzlink/releases) and [install it](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:How_to_install_a_component). Remove other ListenBrainz components if you have them to avoid double submissions.
 
+To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` from the [latest build](https://github.com/majkinetor/foo_brainzlink/actions/workflows/build.yml?query=branch%3Amain+is%3Asuccess) (needs a GitHub login).
+
 ## Preferences
 
 `File > Preferences > Tools > BrainzLink > ListenBrainz`
