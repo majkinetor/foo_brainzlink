@@ -77,7 +77,7 @@ Sync never writes tags. To write all your loves/hates at once, sync, then run `W
 
 Show love status in a playlist column:
 
-    $ifequal(%lb_feedback%,1,♥,$ifequal(%lb_feedback%,-1,✗,))
+    $ifequal(%lb_feedback%,1,🧡,$ifequal(%lb_feedback%,-1,💔,))
 
 ## MusicBrainz
 
