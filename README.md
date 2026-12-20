@@ -38,7 +38,7 @@ To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` fr
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
 - **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
-- **Send as tags the values of**: off by default. Sends every value of the named file tags (`GENRE` by default; separate names with `,` or `;`) as the listen's ListenBrainz tags.
+- **Send as tags the values of**: off by default. Sends every value of the named file tags (`GENRE` by default; separate names with `,` or `;`) as the listen's ListenBrainz tags. **split on** (`;` by default) splits a value such as `Rock; Pop` into separate tags at each of its characters; empty keeps values whole.
 - **Internet radio: submit songs played for at least N seconds**: off by default, 60 seconds. See [Internet radio](#internet-radio).
 - **Radio listen tags**: tags sent with every radio listen, `radio` by default; separate them with `,` or `;`. Empty sends none.
 - **Love / hate**: make the commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.

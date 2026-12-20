@@ -207,7 +207,20 @@ namespace lbz
 				if (field.empty()) continue;
 				const size_t idx = info.meta_find(field.c_str());
 				if (idx == SIZE_MAX) continue;
-				for (size_t i = 0; i < info.meta_enum_value_count(idx); ++i) add_tag(tags, info.meta_enum_value(idx, i));
+				const std::string seps = prefs::str_tag_separators.get_ptr();
+				for (size_t i = 0; i < info.meta_enum_value_count(idx); ++i)
+				{
+					// A value such as "Rock; Pop" is split on each character of the separators setting.
+					const std::string v = info.meta_enum_value(idx, i);
+					size_t start = 0;
+					while (start <= v.size())
+					{
+						size_t end = seps.empty() ? std::string::npos : v.find_first_of(seps, start);
+						if (end == std::string::npos) end = v.size();
+						add_tag(tags, v.substr(start, end - start));
+						start = end + 1;
+					}
+				}
 			}
 			return tags;
 		}

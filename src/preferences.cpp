@@ -19,6 +19,7 @@ namespace lbz
 		cfg_string str_radio_tags(guids::str_radio_tags, defaults::str_radio_tags);
 		cfg_bool check_file_tags(guids::check_file_tags, defaults::check_file_tags);
 		cfg_string str_file_tags(guids::str_file_tags, defaults::str_file_tags);
+		cfg_string str_tag_separators(guids::str_tag_separators, defaults::str_tag_separators);
 
 		cfg_string str_user_token(guids::str_user_token, defaults::str_user_token);
 		cfg_string str_api_url(guids::str_api_url, defaults::str_api_url);
@@ -37,7 +38,7 @@ namespace lbz
 		BEGIN_MSG_MAP_EX(lbz_preferences_page_instance)
 			MSG_WM_INITDIALOG(OnInitDialog)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_FEEDBACK_TAG, OnChanged)
-			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_FILE_TAGS, OnChanged)
+			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_TAG_SEPARATORS, OnChanged)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_RETURN, OnLinkClick)
 		END_MSG_MAP()
@@ -87,9 +88,12 @@ namespace lbz
 			m_check_file_tags.SetCheck(prefs::check_file_tags.get_value());
 			m_check_file_tags.EnableWindow(enabled);
 			m_edit_file_tags = GetDlgItem(IDC_EDIT_FILE_TAGS);
-			pfc::setWindowText(m_edit_file_tags, prefs::str_file_tags);
+			pfc::setWindowText(m_edit_file_tags, m_edit_tag_separators, prefs::str_file_tags);
 			m_edit_file_tags.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_file_tags));
 			m_edit_file_tags.EnableWindow(enabled && prefs::check_file_tags.get_value());
+			m_edit_tag_separators = GetDlgItem(IDC_EDIT_TAG_SEPARATORS);
+			pfc::setWindowText(m_edit_tag_separators, prefs::str_tag_separators);
+			m_edit_tag_separators.EnableWindow(enabled && prefs::check_file_tags.get_value());
 
 			m_check_feedback_selection = GetDlgItem(IDC_CHECK_FEEDBACK_SELECTION);
 			m_check_feedback_selection.SetCheck(prefs::check_feedback_selection.get_value());
@@ -133,6 +137,7 @@ namespace lbz
 				if (!pfc::getWindowText(m_edit_radio_tags).equals(prefs::str_radio_tags)) return true;
 				if (m_check_file_tags.IsChecked() != prefs::check_file_tags.get_value()) return true;
 				if (!pfc::getWindowText(m_edit_file_tags).equals(prefs::str_file_tags)) return true;
+				if (!pfc::getWindowText(m_edit_tag_separators).equals(prefs::str_tag_separators)) return true;
 				if (m_check_feedback_selection.IsChecked() != prefs::check_feedback_selection.get_value()) return true;
 				if (m_check_feedback_sync.IsChecked() != prefs::check_feedback_sync.get_value()) return true;
 				if (m_check_feedback_tag.IsChecked() != prefs::check_feedback_tag.get_value()) return true;
@@ -160,6 +165,7 @@ namespace lbz
 			prefs::str_radio_tags = pfc::getWindowText(m_edit_radio_tags);
 			prefs::check_file_tags = m_check_file_tags.IsChecked();
 			prefs::str_file_tags = pfc::getWindowText(m_edit_file_tags);
+			prefs::str_tag_separators = pfc::getWindowText(m_edit_tag_separators);
 			prefs::check_feedback_selection = m_check_feedback_selection.IsChecked();
 			prefs::check_feedback_sync = m_check_feedback_sync.IsChecked();
 			prefs::check_feedback_tag = m_check_feedback_tag.IsChecked();
@@ -184,6 +190,7 @@ namespace lbz
 			m_edit_radio_tags.EnableWindow(enabled && m_check_radio.IsChecked());
 			m_check_file_tags.EnableWindow(enabled);
 			m_edit_file_tags.EnableWindow(enabled && m_check_file_tags.IsChecked());
+			m_edit_tag_separators.EnableWindow(enabled && m_check_file_tags.IsChecked());
 			m_edit_feedback_tag.EnableWindow(m_check_feedback_tag.IsChecked());
 
 			m_callback->on_state_changed();
@@ -201,6 +208,7 @@ namespace lbz
 			pfc::setWindowText(m_edit_radio_tags, prefs::defaults::str_radio_tags);
 			m_check_file_tags.SetCheck(prefs::defaults::check_file_tags);
 			pfc::setWindowText(m_edit_file_tags, prefs::defaults::str_file_tags);
+			pfc::setWindowText(m_edit_tag_separators, prefs::defaults::str_tag_separators);
 			m_check_feedback_selection.SetCheck(prefs::defaults::check_feedback_selection);
 			m_check_feedback_sync.SetCheck(prefs::defaults::check_feedback_sync);
 			m_check_feedback_tag.SetCheck(prefs::defaults::check_feedback_tag);

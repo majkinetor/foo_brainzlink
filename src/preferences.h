@@ -21,6 +21,7 @@ namespace lbz
 			static constexpr const char* str_radio_tags = "radio";
 			static constexpr bool check_file_tags = false;
 			static constexpr const char* str_file_tags = "GENRE";
+			static constexpr const char* str_tag_separators = ";";
 
 			static constexpr const char* str_user_token = "";
 			static constexpr const char* str_api_url = "https://api.listenbrainz.org/1";
@@ -43,6 +44,7 @@ namespace lbz
 		extern cfg_string str_radio_tags;
 		extern cfg_bool check_file_tags;
 		extern cfg_string str_file_tags;
+		extern cfg_string str_tag_separators;
 
 		extern cfg_string str_user_token;
 		extern cfg_string str_api_url;
