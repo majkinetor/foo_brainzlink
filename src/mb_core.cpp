@@ -594,12 +594,12 @@ namespace lbz::mb
 				json j = json::parse(stream->read_string(abort).get_ptr(), nullptr, false);
 				if (!j.is_object() || !j["collections"].is_array()) return;
 				std::vector<collection> list;
-				for (const auto& c : j["collections"])
+				for (auto& c : j["collections"])
 				{
 					if (!c.is_object() || !c["id"].is_string() || !c["name"].is_string() || !c["type"].is_string()) continue;
 					collection out{ c["id"].get<std::string>(), c["name"].get<std::string>(), c["type"].get<std::string>(), {} };
 					if (c["items"].is_array())
-						for (const auto& i : c["items"])
+						for (auto& i : c["items"])
 							if (i.is_array() && i.size() >= 3 && i[0].is_string() && i[1].is_string() && i[2].is_string())
 								out.items.push_back({ i[0].get<std::string>(), i[1].get<std::string>(), i[2].get<std::string>(), i.size() > 3 && i[3].is_string() ? i[3].get<std::string>() : "" });
 					list.push_back(std::move(out));
@@ -925,7 +925,7 @@ namespace lbz::mb
 					{
 						json r = api(c, "GET", "/collection?editor=" + url_encode(user) + "&inc=user-collections&limit=100&offset=" + std::to_string(offset));
 						if (!r.is_object() || !r["collections"].is_array()) throw std::runtime_error("unexpected response from MusicBrainz");
-						for (const auto& x : r["collections"])
+						for (auto& x : r["collections"])
 						{
 							if (!x["id"].is_string() || !x["name"].is_string() || !x["entity-type"].is_string()) continue;
 							std::string type = x["entity-type"].get<std::string>();
@@ -973,13 +973,13 @@ namespace lbz::mb
 							const std::string key = coll.type + "s";
 							json r = api(c, "GET", "/" + coll.type + "?collection=" + coll.id + "&inc=artist-credits" + (coll.type == "release" ? "+release-groups" : "") + "&limit=100&offset=" + std::to_string(p.offset));
 							if (!r.is_object() || !r[key].is_array()) throw std::runtime_error("unexpected response from MusicBrainz for " + coll.name);
-							for (const auto& x : r[key])
+							for (auto& x : r[key])
 							{
 								if (!x["id"].is_string()) continue;
 								item it{ x["id"].get<std::string>(), x["title"].is_string() ? x["title"].get<std::string>() : "", "", "" };
 								if (x["release-group"].is_object() && x["release-group"]["id"].is_string()) it.group = x["release-group"]["id"].get<std::string>();
 								if (x["artist-credit"].is_array())
-									for (const auto& ac : x["artist-credit"])
+									for (auto& ac : x["artist-credit"])
 									{
 										if (ac["name"].is_string()) it.artist += ac["name"].get<std::string>();
 										if (ac["joinphrase"].is_string()) it.artist += ac["joinphrase"].get<std::string>();

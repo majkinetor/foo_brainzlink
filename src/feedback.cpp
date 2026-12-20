@@ -372,7 +372,7 @@ namespace lbz
 							{
 								throw std::runtime_error(r.is_object() && r["error"].is_string() ? r["error"].get<std::string>() : "unexpected response");
 							}
-							for (const auto& f : r["feedback"])
+							for (auto& f : r["feedback"])
 							{
 								if (f["recording_mbid"].is_string() && f["score"].is_number_integer() && f["score"].get<int>() != 0)
 								{
