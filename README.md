@@ -56,7 +56,6 @@ To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` fr
 | Sign out                            | Same button once signed in: forgets the account and its cached collections; the code row shows again                                       |
 | Sync collections at startup         | Syncs collections when foobar2000 starts                                                                                                   |
 | Sync now                            | Syncs collections and shows the result below the buttons                                                                                   |
-| Public collections of other editors | Links or MBIDs, one per line, e.g. `https://musicbrainz.org/collection/c09b0b62-ba4a-419c-8c2f-f0a01379d33d`: synced with yours, read-only |
 
 ## Love and hate
 
@@ -108,7 +107,7 @@ Sign in first in the [preferences](#musicbrainz-preferences). Recording and rele
 
 Only recording and release collections are synced; the log names the others it skips.
 
-Public collections of other editors, listed in the [preferences](#musicbrainz-preferences), are synced with yours and show their owner after the name. They are read-only: they are not offered in `Add to collection` or `Remove from collection`.
+To follow a public collection of another editor, click `Follow...` in the panel and paste its link or MBID, e.g. `https://musicbrainz.org/collection/c09b0b62-ba4a-419c-8c2f-f0a01379d33d`. It syncs with yours, and the `Owner` column shows whose it is. Followed collections are read-only: they are not offered in `Add to collection` or `Remove from collection`. Right-click one and choose `Unfollow` to drop it.
 
 Show the collections of a track in a playlist column or the status bar with `%mb_collections%`, e.g. `EH Player, Nice tracks`.
 

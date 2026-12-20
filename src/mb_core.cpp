@@ -1,4 +1,5 @@
 #include "stdafx.h"
+#include <sstream>
 #include "musicbrainz.h"
 #include "ufid.h"
 #include <winhttp.h>
@@ -1218,6 +1219,35 @@ namespace lbz::mb
 	{
 		log_line("Opening the new collection page in the browser");
 		open_url(root() + "/collection/create");
+	}
+
+	bool follow_collection(const std::string& text)
+	{
+		static const std::regex uuid_re("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+		std::smatch m;
+		if (!std::regex_search(text, m, uuid_re)) return false;
+		std::string id = m.str();
+		std::transform(id.begin(), id.end(), id.begin(), [](unsigned char ch) { return (char)std::tolower(ch); });
+		std::string list = prefs::followed.get_ptr();
+		if (list.find(id) == std::string::npos) prefs::followed = (list.empty() ? id : list + "\n" + id).c_str();
+		log_line("Following public collection " + id);
+		sync(true, true);
+		return true;
+	}
+
+	void unfollow_collection(const std::string& id)
+	{
+		std::string list = prefs::followed.get_ptr(), out;
+		std::istringstream in(list);
+		for (std::string line; std::getline(in, line);)
+			if (!line.empty() && line.find(id) == std::string::npos) out += (out.empty() ? "" : "\n") + line;
+		prefs::followed = out.c_str();
+		std::string r, u;
+		auto all = store.snapshot(r, u);
+		all.erase(std::remove_if(all.begin(), all.end(), [&](const collection& x) { return x.id == id; }), all.end());
+		store.replace(std::move(all), r, u);
+		log_line("Unfollowed public collection " + id);
+		notify_views();
 	}
 
 	void delete_collection(const std::string& id)

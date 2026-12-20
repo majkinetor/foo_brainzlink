@@ -89,6 +89,34 @@ namespace lbz::mb
 				});
 		}
 
+		class follow_dialog : public CDialogImpl<follow_dialog>
+		{
+		public:
+			enum { IDD = IDD_MB_FOLLOW };
+			std::string text;
+
+			BEGIN_MSG_MAP_EX(follow_dialog)
+				MSG_WM_INITDIALOG(OnInitDialog)
+				COMMAND_ID_HANDLER_EX(IDOK, OnClose)
+				COMMAND_ID_HANDLER_EX(IDCANCEL, OnClose)
+			END_MSG_MAP()
+
+		private:
+			BOOL OnInitDialog(CWindow, LPARAM)
+			{
+				m_hooks.AddDialogWithControls(*this);
+				return TRUE;
+			}
+
+			void OnClose(UINT, int id, CWindow)
+			{
+				if (id == IDOK) text = pfc::getWindowText(GetDlgItem(IDC_MB_FOLLOW_TEXT)).c_str();
+				EndDialog(id);
+			}
+
+			fb2k::CCoreDarkModeHooks m_hooks;
+		};
+
 		class panel : public CDialogImpl<panel>
 		{
 		public:
@@ -106,6 +134,7 @@ namespace lbz::mb
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_PLAY, BN_CLICKED, OnPlay)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_SYNC, BN_CLICKED, OnSync)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_NEW, BN_CLICKED, OnNew)
+				COMMAND_HANDLER_EX(IDC_MB_PANEL_FOLLOW, BN_CLICKED, OnFollow)
 				COMMAND_HANDLER_EX(IDC_MB_SEARCH, EN_CHANGE, OnSearchChanged)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_COLLECTIONS, LVN_COLUMNCLICK, OnColumnClick)
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, LVN_COLUMNCLICK, OnColumnClick)
@@ -135,6 +164,7 @@ namespace lbz::mb
 				m_collections.InsertColumn(0, L"Collection", LVCFMT_LEFT, dlu(110));
 				m_collections.InsertColumn(1, L"Type", LVCFMT_LEFT, dlu(40));
 				m_collections.InsertColumn(2, L"Local", LVCFMT_RIGHT, dlu(44));
+				m_collections.InsertColumn(3, L"Owner", LVCFMT_LEFT, dlu(60));
 				m_items.InsertColumn(0, L"Title", LVCFMT_LEFT, dlu(120));
 				m_items.InsertColumn(1, L"Artist", LVCFMT_LEFT, dlu(90));
 				m_items.InsertColumn(2, L"Local", LVCFMT_LEFT, dlu(34));
@@ -176,7 +206,7 @@ namespace lbz::mb
 				m_filter.GetWindowRect(&fr);
 				m_filter.MoveWindow(x, gap, dlu(80), fr.Height());
 				x += dlu(80) + gap;
-				for (int id : { IDC_MB_PANEL_PLAY, IDC_MB_PANEL_SYNC, IDC_MB_PANEL_NEW })
+				for (int id : { IDC_MB_PANEL_PLAY, IDC_MB_PANEL_SYNC, IDC_MB_PANEL_NEW, IDC_MB_PANEL_FOLLOW })
 				{
 					GetDlgItem(id).MoveWindow(x, gap, bw, m_row);
 					x += bw + gap;
@@ -245,7 +275,8 @@ namespace lbz::mb
 				for (const auto& c : m_list)
 				{
 					coll_info info;
-					info.name = os(c.owner.empty() ? c.name : c.name + " (" + c.owner + ")");
+					info.name = os(c.name);
+					info.owner = os(c.owner.empty() ? user_name() : c.owner);
 					info.key = lower(info.name);
 					for (const auto& i : c.items)
 					{
@@ -300,6 +331,7 @@ namespace lbz::mb
 						{
 						case 0: return compare_text(x.name, y.name);
 						case 1: return m_list[a].type.compare(m_list[b].type);
+						case 3: return compare_text(x.owner, y.owner);
 						default:
 							if (x.local != y.local) return x.local < y.local ? -1 : 1;
 							return x.items.size() < y.items.size() ? -1 : x.items.size() > y.items.size() ? 1 : 0;
@@ -317,6 +349,7 @@ namespace lbz::mb
 					m_collections.InsertItem((int)row, m_info[i].name.c_str());
 					m_collections.SetItemText((int)row, 1, c.type == "release" ? L"Releases" : L"Recordings");
 					m_collections.SetItemText((int)row, 2, os(std::to_string(m_info[i].local) + " / " + std::to_string(c.items.size())).c_str());
+					m_collections.SetItemText((int)row, 3, m_info[i].owner.c_str());
 					if (c.id == m_selected) sel = (int)row;
 				}
 				if (sel < 0 && !m_coll_rows.empty()) sel = 0;
@@ -400,6 +433,13 @@ namespace lbz::mb
 			void OnPlay(UINT, int, CWindow) { play(true); }
 			void OnSync(UINT, int, CWindow) { sync(true); }
 			void OnNew(UINT, int, CWindow) { create_collection(); }
+
+			void OnFollow(UINT, int, CWindow)
+			{
+				follow_dialog dlg;
+				if (dlg.DoModal(m_hWnd) != IDOK) return;
+				if (!follow_collection(dlg.text)) popup("No collection MBID in \"" + dlg.text + "\". Paste a link such as https://musicbrainz.org/collection/<MBID>.", "collection");
+			}
 
 			LRESULT OnCollectionChanged(LPNMHDR hdr)
 			{
@@ -511,7 +551,7 @@ namespace lbz::mb
 					wnd.GetWindowRect(&r);
 					pt = r.TopLeft();
 				}
-				enum { cmd_play = 1, cmd_send, cmd_open, cmd_sync, cmd_sync_new, cmd_delete, cmd_item_play, cmd_item_open, cmd_item_remove };
+				enum { cmd_play = 1, cmd_send, cmd_open, cmd_sync, cmd_sync_new, cmd_delete, cmd_follow, cmd_unfollow, cmd_item_play, cmd_item_open, cmd_item_remove };
 				HMENU hmenu = CreatePopupMenu();
 				auto append = [hmenu](UINT flags, UINT_PTR id, const wchar_t* text) { AppendMenuW(hmenu, flags, id, text); };
 				const UINT has_local = GetDlgItem(IDC_MB_PANEL_PLAY).IsWindowEnabled() ? 0 : MF_GRAYED;
@@ -525,6 +565,9 @@ namespace lbz::mb
 					append(MF_STRING | (signed_in() && !is_syncing() ? 0 : MF_GRAYED), cmd_sync_new, L"Sync new collections");
 					const collection* sel = selected();
 					append(MF_STRING | (sel && sel->owner.empty() ? 0 : MF_GRAYED), cmd_delete, L"Delete...");
+					append(MF_SEPARATOR, 0, nullptr);
+					append(MF_STRING, cmd_follow, L"Follow public collection...");
+					append(MF_STRING | (sel && !sel->owner.empty() ? 0 : MF_GRAYED), cmd_unfollow, L"Unfollow");
 				}
 				else
 				{
@@ -539,6 +582,7 @@ namespace lbz::mb
 				}
 				const int cmd = (int)TrackPopupMenu(hmenu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, m_hWnd, nullptr);
 				DestroyMenu(hmenu);
+				if (cmd == cmd_follow) { OnFollow(0, 0, {}); return; }
 				c = selected();
 				if (!c) return;
 				const std::string id = c->id, type = c->type;
@@ -550,6 +594,7 @@ namespace lbz::mb
 				case cmd_sync: sync(true, false, id); break;
 				case cmd_sync_new: sync(true, true); break;
 				case cmd_delete: delete_collection(id); break;
+				case cmd_unfollow: unfollow_collection(id); break;
 				case cmd_item_play: activate_item(m_items.GetNextItem(-1, LVNI_SELECTED)); break;
 				case cmd_item_open:
 				{
@@ -581,7 +626,7 @@ namespace lbz::mb
 			};
 			struct coll_info
 			{
-				std::wstring name, key;
+				std::wstring name, owner, key;
 				size_t local = 0;
 				std::vector<item_info> items;
 			};

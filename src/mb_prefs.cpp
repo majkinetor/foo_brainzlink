@@ -22,7 +22,6 @@ namespace lbz::mb
 			COMMAND_HANDLER_EX(IDC_MB_SERVER, CBN_SELCHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CUSTOM_URL, EN_CHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CLIENT_ID, EN_CHANGE, OnChanged)
-			COMMAND_HANDLER_EX(IDC_MB_FOLLOWED, EN_CHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CLIENT_SECRET, EN_CHANGE, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_SYNC_STARTUP, BN_CLICKED, OnChanged)
 			COMMAND_HANDLER_EX(IDC_MB_CODE, EN_CHANGE, OnCodeChanged)
@@ -47,8 +46,6 @@ namespace lbz::mb
 			m_code.SetCueBannerText(L"Paste the code from MusicBrainz");
 			m_sync_startup = GetDlgItem(IDC_MB_SYNC_STARTUP);
 			m_sync_startup.SetCheck(prefs::sync_startup.get_value());
-			m_followed = GetDlgItem(IDC_MB_FOLLOWED);
-			pfc::setWindowText(m_followed, prefs::followed);
 
 			// Where each control sits with the Custom rows shown; without them, the rest moves up.
 			for (CWindow w = GetWindow(GW_CHILD); w; w = w.GetWindow(GW_HWNDNEXT))
@@ -106,7 +103,6 @@ namespace lbz::mb
 			prefs::client_id = pfc::getWindowText(m_client_id);
 			prefs::client_secret = pfc::getWindowText(m_client_secret);
 			prefs::sync_startup = m_sync_startup.IsChecked();
-			prefs::followed = pfc::getWindowText(m_followed);
 			notify_views();
 			update();
 		}
@@ -118,7 +114,6 @@ namespace lbz::mb
 			pfc::setWindowText(m_client_id, "");
 			pfc::setWindowText(m_client_secret, "");
 			m_sync_startup.SetCheck(false);
-			pfc::setWindowText(m_followed, "");
 			update();
 			m_callback->on_state_changed();
 		}
@@ -137,7 +132,6 @@ namespace lbz::mb
 			if (!pfc::getWindowText(m_client_id).equals(prefs::client_id)) return true;
 			if (!pfc::getWindowText(m_client_secret).equals(prefs::client_secret)) return true;
 			if (m_sync_startup.IsChecked() != prefs::sync_startup.get_value()) return true;
-			if (!pfc::getWindowText(m_followed).equals(prefs::followed)) return true;
 			return false;
 		}
 
@@ -252,7 +246,6 @@ namespace lbz::mb
 		CComboBox m_server;
 		CEdit m_custom, m_client_id, m_client_secret, m_code;
 		CCheckBox m_sync_startup;
-		CEdit m_followed;
 		bool m_waiting_code = false, m_busy = false, m_sync_shown = false;
 		std::vector<std::pair<CWindow, CRect>> m_layout;
 		int m_custom_height = 0, m_below_top = 0;

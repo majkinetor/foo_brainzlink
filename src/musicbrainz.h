@@ -113,6 +113,9 @@ namespace lbz::mb
 	void remove_tracks_from(const std::string& collection_id, metadb_handle_list_cref tracks);
 	void create_collection();
 	void delete_collection(const std::string& id);
+	// Another editor's public collection, from its link or MBID: added and synced. False: no MBID in text.
+	bool follow_collection(const std::string& text);
+	void unfollow_collection(const std::string& id);
 
 	// ---- local files -----------------------------------------------------------
 
