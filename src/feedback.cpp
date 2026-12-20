@@ -140,8 +140,19 @@ namespace lbz
 		};
 
 		// Main thread only. Files that can't be written are reported by foobar2000.
-		void write_tags(const metadb_handle_list& items)
+		void write_tags(const metadb_handle_list& all)
 		{
+			// Playlists can hold entries whose file was moved or deleted (same MBID as a track that
+			// still exists): leave them out rather than report "Object not found" for them.
+			metadb_handle_list items;
+			for (size_t i = 0; i < all.get_count(); ++i)
+			{
+				try
+				{
+					if (filesystem::g_exists(all[i]->get_path(), fb2k::noAbort)) items.add_item(all[i]);
+				}
+				catch (...) {}
+			}
 			if (items.get_count() == 0) return;
 			metadb_io_v2::get()->update_info_async(items, fb2k::service_new<tag_filter>(tag_name()), core_api::get_main_window(), metadb_io_v2::op_flag_delay_ui, nullptr);
 		}
