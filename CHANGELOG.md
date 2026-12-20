@@ -1,3 +1,19 @@
+## v1.2.0
+
+### Features
+
+1. Internet radio listens ([#17](https://github.com/majkinetor/foo_brainzlink/issues/17))
+   - `Internet radio: submit songs played for at least N seconds` in `Preferences > Tools > BrainzLink > ListenBrainz`, off by default
+   - Each song a station announces is sent as playing now, then as a listen once heard long enough; announcements without artist and title are skipped
+   - Sent with the station name, the stream URL and the `Radio listen tags` (`radio` by default)
+2. File tags as ListenBrainz listen tags ([#18](https://github.com/majkinetor/foo_brainzlink/issues/18))
+   - `Send as tags the values of` (`GENRE` by default) sends file tag values as listen tags; `split on` (`,;/`) splits a value into several
+
+### Fixes
+
+1. Crash while syncing MusicBrainz recording collection ([#16](https://github.com/majkinetor/foo_brainzlink/issues/16))
+2. Listens name BrainzLink as their submission client
+
 ## v1.1.0
 1. MusicBrainz collections and links ([#13](https://github.com/majkinetor/foo_brainzlink/issues/13))
    - `Playback > MusicBrainz` and right-click `MusicBrainz` menus: open the recording, release, release group or artist on MusicBrainz, or a search when the MBID tag is missing
