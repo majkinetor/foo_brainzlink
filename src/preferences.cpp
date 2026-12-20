@@ -40,7 +40,6 @@ namespace lbz
 			MSG_WM_INITDIALOG(OnInitDialog)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_FEEDBACK_TAG, OnChanged)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_TAG_SEPARATORS, OnChanged)
-			COMMAND_HANDLER_EX(IDC_CHECK_SKIP_HATED, BN_CLICKED, OnChanged)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_RETURN, OnLinkClick)
 		END_MSG_MAP()
@@ -107,8 +106,6 @@ namespace lbz
 			pfc::setWindowText(m_edit_feedback_tag, prefs::str_feedback_tag);
 			m_edit_feedback_tag.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_feedback_tag));
 			m_edit_feedback_tag.EnableWindow(prefs::check_feedback_tag.get_value());
-			m_check_skip_hated = GetDlgItem(IDC_CHECK_SKIP_HATED);
-			m_check_skip_hated.SetCheck(prefs::check_skip_hated.get_value());
 
 			m_edit_user_token = GetDlgItem(IDC_EDIT_USER_TOKEN);
 			pfc::setWindowText(m_edit_user_token, prefs::str_user_token);
@@ -145,7 +142,6 @@ namespace lbz
 				if (m_check_feedback_selection.IsChecked() != prefs::check_feedback_selection.get_value()) return true;
 				if (m_check_feedback_sync.IsChecked() != prefs::check_feedback_sync.get_value()) return true;
 				if (m_check_feedback_tag.IsChecked() != prefs::check_feedback_tag.get_value()) return true;
-				if (m_check_skip_hated.IsChecked() != prefs::check_skip_hated.get_value()) return true;
 				if (!pfc::getWindowText(m_edit_feedback_tag).equals(prefs::str_feedback_tag)) return true;
 				if (!pfc::getWindowText(m_edit_user_token).equals(prefs::str_user_token)) return true;
 				if (!pfc::getWindowText(m_edit_api_url).equals(prefs::str_api_url)) return true;
@@ -174,7 +170,6 @@ namespace lbz
 			prefs::check_feedback_selection = m_check_feedback_selection.IsChecked();
 			prefs::check_feedback_sync = m_check_feedback_sync.IsChecked();
 			prefs::check_feedback_tag = m_check_feedback_tag.IsChecked();
-			prefs::check_skip_hated = m_check_skip_hated.IsChecked();
 			prefs::str_feedback_tag = pfc::getWindowText(m_edit_feedback_tag);
 			prefs::str_user_token = pfc::getWindowText(m_edit_user_token);
 			prefs::str_api_url = pfc::getWindowText(m_edit_api_url);
@@ -218,7 +213,6 @@ namespace lbz
 			m_check_feedback_selection.SetCheck(prefs::defaults::check_feedback_selection);
 			m_check_feedback_sync.SetCheck(prefs::defaults::check_feedback_sync);
 			m_check_feedback_tag.SetCheck(prefs::defaults::check_feedback_tag);
-			m_check_skip_hated.SetCheck(prefs::defaults::check_skip_hated);
 			pfc::setWindowText(m_edit_feedback_tag, prefs::defaults::str_feedback_tag);
 			pfc::setWindowText(m_edit_user_token, prefs::defaults::str_user_token);
 			pfc::setWindowText(m_edit_api_url, prefs::defaults::str_api_url);
@@ -233,7 +227,7 @@ namespace lbz
 		}
 
 	private:
-		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_skip_hated, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_file_tags;
+		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_file_tags;
 		CEdit m_edit_radio_seconds, m_edit_radio_tags, m_edit_file_tags, m_edit_tag_separators, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;

@@ -66,7 +66,7 @@ Commands, in the `Playback > ListenBrainz` menu and the right-click `ListenBrain
 | Love / Hate          | Sends love or hate; on an already loved/hated track removes it    |
 | Remove love/hate     | Clears the feedback                                               |
 | Sync loves/hates     | Downloads your loves/hates from ListenBrainz                      |
-| Skip hated tracks    | Skips a hated track when playback reaches it; a track you pick to play is not skipped |
+| Skip hated tracks    | On/off (main menu only): skips a hated track when playback reaches it; a track you pick to play is not skipped |
 | Play loved tracks    | Fills and plays the "ListenBrainz loved" playlist                 |
 | Write love/hate tags | Writes synced loves/hates to the file tag of Media Library tracks |
 

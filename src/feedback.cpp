@@ -585,7 +585,7 @@ namespace lbz
 	class lbz_feedback_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_love, cmd_hate, cmd_remove, cmd_sync, cmd_play_loved, cmd_write_tags, cmd_count };
+		enum { cmd_love, cmd_hate, cmd_remove, cmd_sync, cmd_play_loved, cmd_write_tags, cmd_skip_hated, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
@@ -599,6 +599,7 @@ namespace lbz
 			case cmd_sync: return guids::mainmenu_sync_feedback;
 			case cmd_play_loved: return guids::mainmenu_play_loved;
 			case cmd_write_tags: return guids::mainmenu_write_tags;
+			case cmd_skip_hated: return guids::mainmenu_skip_hated;
 			default: uBugCheck();
 			}
 		}
@@ -616,6 +617,7 @@ namespace lbz
 			case cmd_remove: out = PFC_string_formatter() << "Remove love/hate of " << target(); break;
 			case cmd_sync: out = "Sync loves/hates"; break;
 			case cmd_play_loved: out = "Play loved tracks"; break;
+			case cmd_skip_hated: out = "Skip hated tracks"; break;
 			default: out = "Write love/hate tags"; break;
 			}
 		}
@@ -629,6 +631,7 @@ namespace lbz
 			case cmd_remove: out = "Remove love/hate on ListenBrainz."; break;
 			case cmd_sync: out = "Download your loves/hates from ListenBrainz for the %lb_feedback% field."; break;
 			case cmd_play_loved: out = "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it."; break;
+			case cmd_skip_hated: out = "Skip hated tracks when playback reaches them; a track you pick to play is not skipped."; break;
 			default: out = "Write synced loves/hates to a file tag in the Media Library."; break;
 			}
 			return true;
@@ -638,13 +641,19 @@ namespace lbz
 		{
 			flags = 0;
 			get_name(index, out);
-			if (index == cmd_write_tags) { if (!prefs::check_feedback_tag.get_value()) flags |= flag_disabled; }
+			if (index == cmd_skip_hated) { if (prefs::check_skip_hated.get_value()) flags |= flag_checked; }
+			else if (index == cmd_write_tags) { if (!prefs::check_feedback_tag.get_value()) flags |= flag_disabled; }
 			else if (index != cmd_play_loved && !is_valid_token()) flags |= flag_disabled;
 			return true;
 		}
 
 		void execute(t_uint32 index, service_ptr_t<service_base>) override
 		{
+			if (index == cmd_skip_hated)
+			{
+				prefs::check_skip_hated = !prefs::check_skip_hated.get_value();
+				return;
+			}
 			if (index == cmd_sync)
 			{
 				sync_feedback(true);
