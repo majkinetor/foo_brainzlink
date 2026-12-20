@@ -2,11 +2,17 @@
 #include <regex>
 using std::regex;
 
+// CI sets BUILD_SUFFIX: empty for a release tag, "+dev.<run>.<commit>" otherwise, so a test
+// build never reports itself as the release. A local build says "+dev".
+#ifndef BUILD_SUFFIX
+#define BUILD_SUFFIX "+dev"
+#endif
+
 namespace lbz
 {
 	static constexpr const char* component_name = "BrainzLink";
 	static constexpr const char* component_dll_name = "foo_brainzlink.dll";
-	static constexpr const char* component_version = "1.2.0";
+	static constexpr const char* component_version = "1.2.0" BUILD_SUFFIX;
 	static constexpr const char* component_info = "Copyright (C) 2020 marc2003\nCopyright (C) 2022-2023 phw\n\nBuild: " __TIME__ ", " __DATE__;
 	static constexpr const char* help_url = "https://github.com/majkinetor/foo_brainzlink";
 	static constexpr size_t cache_max = 50;
