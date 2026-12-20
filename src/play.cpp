@@ -101,7 +101,7 @@ namespace lbz
 			{
 				// Where the station name lives is not documented: show what the stream gave.
 				m_station_dumped = true;
-				PFC_string_formatter s;
+				pfc::string_formatter s;
 				s << "Radio: station name not found; stream fields:";
 				for (size_t i = 0; i < info.meta_get_count(); ++i) s << " " << info.meta_enum_name(i) << "=" << info.meta_enum_value(i, 0) << ";";
 				for (size_t i = 0; i < info.info_get_count(); ++i) s << " " << info.info_enum_name(i) << "=" << info.info_enum_value(i) << ";";
