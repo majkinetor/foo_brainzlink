@@ -6,6 +6,7 @@
 
 namespace lbz
 {
+	int feedback_score(const file_info& info);
 	struct mbid
 	{
 		std::string primary, secondary, name;
@@ -37,12 +38,26 @@ namespace lbz
 	public:
 		uint32_t get_flags() override
 		{
-			return flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_dynamic_info | flag_on_playback_dynamic_info_track;
+			return flag_on_playback_starting | flag_on_playback_new_track | flag_on_playback_time | flag_on_playback_dynamic_info | flag_on_playback_dynamic_info_track;
 		}
 
 		void on_playback_new_track(metadb_handle_ptr handle) override
 		{
 			ufid::learn(handle);
+			// A track the user picked to play is never skipped.
+			const bool picked = m_command == playback_control::track_command_settrack;
+			m_command = playback_control::track_command_default;
+			if (!picked && prefs::check_skip_hated.get_value() && feedback_score(handle->get_info_ref()->info()) < 0)
+			{
+				// Stop after many hated tracks in a row, so a hated playlist can't loop forever.
+				if (++m_hated_skips <= 50)
+				{
+					FB2K_console_formatter() << component_name << ": skipping hated track " << handle->get_path();
+					fb2k::inMainThread([] { playback_control::get()->next(); });
+					return;
+				}
+			}
+			else m_hated_skips = 0;
 			m_counter = 0;
 			m_song = {};
 			const double length = handle->get_length();
@@ -115,7 +130,7 @@ namespace lbz
 		void on_playback_edited(metadb_handle_ptr) override {}
 		void on_playback_pause(bool) override {}
 		void on_playback_seek(double) override {}
-		void on_playback_starting(play_control::t_track_command, bool) override {}
+		void on_playback_starting(play_control::t_track_command cmd, bool) override { m_command = cmd; }
 		void on_playback_stop(play_control::t_stop_reason) override {}
 		void on_volume_change(float) override {}
 
@@ -468,6 +483,8 @@ namespace lbz
 		uint64_t m_listened_at = 0;
 		titleformat_object::ptr m_obj;
 		bool m_radio = false;
+		play_control::t_track_command m_command = playback_control::track_command_default;
+		size_t m_hated_skips = 0;
 		radio_song m_song;
 		std::string m_station;
 		bool m_station_dumped = false;

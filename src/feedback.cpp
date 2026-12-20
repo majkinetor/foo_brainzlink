@@ -717,3 +717,9 @@ namespace lbz
 
 	FB2K_SERVICE_FACTORY(lbz_feedback_context);
 }
+
+namespace lbz
+{
+	// Love (1) / hate (-1) / none (0) of a track, for other parts of the component.
+	int feedback_score(const file_info& info) { return get_score(info); }
+}
