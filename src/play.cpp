@@ -59,7 +59,10 @@ namespace lbz
 			}
 			else m_hated_skips = 0;
 			m_counter = 0;
+			m_submitted = false;
 			m_song = {};
+			m_between = false;
+			m_skipped.clear();
 			const double length = handle->get_length();
 			// A stream has no length: its songs come from the station's title updates.
 			m_radio = length <= 0.0 && prefs::check_enabled.get_value() && prefs::check_radio.get_value();
@@ -83,10 +86,20 @@ namespace lbz
 		{
 			if (m_radio)
 			{
-				if (m_song.artist.empty()) return;
+				// Between songs (a jingle, an ad), the song's time stops.
+				if (m_song.artist.empty() || m_between) return;
 				m_song.counter++;
-				if (m_song.counter == 2) submit_radio(listen_type::playing_now);
-				else if (m_song.counter == radio_seconds()) submit_radio(listen_type::single);
+				if (!m_song.now_sent && m_song.counter >= 2)
+				{
+					m_song.now_sent = true;
+					submit_radio(listen_type::playing_now);
+				}
+				// At or past: the setting may have been lowered while the song plays.
+				else if (!m_song.submitted && m_song.counter >= radio_seconds())
+				{
+					m_song.submitted = true;
+					submit_radio(listen_type::single);
+				}
 				return;
 			}
 
@@ -98,8 +111,9 @@ namespace lbz
 			{
 				submit(listen_type::playing_now);
 			}
-			else if (m_counter == m_target)
+			else if (!m_submitted && m_counter >= m_target)
 			{
+				m_submitted = true;
 				submit(listen_type::single);
 			}
 		}
@@ -122,7 +136,23 @@ namespace lbz
 				for (size_t i = 0; i < info.info_get_count(); ++i) s << " " << info.info_enum_name(i) << "=" << info.info_enum_value(i) << ";";
 				spam(s);
 			}
-			radio_song song = parse_radio(info);
+			radio_song song = parse_radio(info, m_station);
+			if (song.artist.empty())
+			{
+				// Not a song: the current one is kept, so a song that comes back after a jingle goes on
+				// instead of being sent again.
+				m_between = true;
+				const char* t = info.meta_get("title", 0);
+				const std::string what = t ? trim(t) : std::string();
+				if (what != m_skipped)
+				{
+					m_skipped = what;
+					spam(("Radio: skipped \"" + what + "\": no artist and title" + (prefs::check_radio_split.get_value() ? "" : " (see \"Split title-only songs\" in the preferences)")).c_str());
+				}
+				return;
+			}
+			m_between = false;
+			m_skipped.clear();
 			if (song.artist == m_song.artist && song.title == m_song.title) return;
 			song.listened_at = pfc::fileTimeWtoU(pfc::fileTimeNow());
 			m_song = song;
@@ -140,24 +170,57 @@ namespace lbz
 			std::string artist, title;
 			size_t counter = 0;
 			uint64_t listened_at = 0;
+			bool now_sent = false, submitted = false;
 		};
+
+		// Length of the Unicode whitespace (as Python's str.strip() sees it) at s[i], or 0.
+		static size_t space_at(const std::string& s, size_t i)
+		{
+			const auto b = [&](size_t k) { return i + k < s.size() ? (unsigned char)s[i + k] : 0u; };
+			const unsigned c = b(0);
+			if (c == ' ' || (c >= '\t' && c <= '\r') || (c >= 0x1C && c <= 0x1F)) return 1;
+			if (c == 0xC2 && (b(1) == 0x85 || b(1) == 0xA0)) return 2;
+			if (c == 0xE1 && b(1) == 0x9A && b(2) == 0x80) return 3;                                    // U+1680
+			if (c == 0xE2 && b(1) == 0x80 && (b(2) <= 0x8A || b(2) == 0xA8 || b(2) == 0xA9 || b(2) == 0xAF)) return 3; // U+2000-200A, 2028, 2029, 202F
+			if (c == 0xE2 && b(1) == 0x81 && b(2) == 0x9F) return 3;                                    // U+205F
+			if (c == 0xE3 && b(1) == 0x80 && b(2) == 0x80) return 3;                                    // U+3000
+			return 0;
+		}
 
 		static std::string trim(std::string s)
 		{
-			const size_t a = s.find_first_not_of(" \t");
-			if (a == std::string::npos) return {};
-			return s.substr(a, s.find_last_not_of(" \t") - a + 1);
+			size_t a = 0, n;
+			while (a < s.size() && (n = space_at(s, a)) > 0) a += n;
+			size_t e = s.size();
+			for (bool more = true; more && e > a;)
+			{
+				more = false;
+				for (size_t len = 1; len <= 3 && len <= e - a; ++len)
+					if (space_at(s, e - len) == len) { e -= len; more = true; break; }
+			}
+			return s.substr(a, e - a);
 		}
 
 		// Artist and title of a station's title update; foobar2000 splits Shoutcast/Icecast
 		// "Artist - Title" itself. Updates without both (station name, jingles, ads) give an empty song.
-		static radio_song parse_radio(const file_info& info)
+		// With the split option, a title-only update (Ogg streams) is split on its first " - ",
+		// as foobar2000 does for Shoutcast; never the station name.
+		static radio_song parse_radio(const file_info& info, const std::string& station)
 		{
 			radio_song song;
 			const char* artist = info.meta_get("artist", 0);
 			const char* title = info.meta_get("title", 0);
 			if (artist) song.artist = trim(artist);
 			if (title) song.title = trim(title);
+			if (song.artist.empty() && !song.title.empty() && song.title != station && prefs::check_radio_split.get_value())
+			{
+				const size_t dash = song.title.find(" - ");
+				if (dash != std::string::npos)
+				{
+					song.artist = trim(song.title.substr(0, dash));
+					song.title = trim(song.title.substr(dash + 3));
+				}
+			}
 			if (song.artist.empty() || song.title.empty()) return {};
 			return song;
 		}
@@ -185,7 +248,11 @@ namespace lbz
 		static void add_tag(json& tags, std::string t)
 		{
 			t = trim(t);
-			if (t.size() > 64) t.resize(64);
+			// 64 characters, not bytes: never cut a UTF-8 character in two.
+			size_t chars = 0, i = 0;
+			for (; i < t.size(); ++i)
+				if (((unsigned char)t[i] & 0xC0) != 0x80 && ++chars > 64) break;
+			t.resize(i);
 			if (t.empty() || tags.size() >= 50) return;
 			for (const auto& x : tags) if (x.get<std::string>() == t) return;
 			tags.push_back(t);
@@ -350,7 +417,7 @@ namespace lbz
 						try {
 							additional_info[name] = stoi(value);
 						}
-						catch (const std::invalid_argument&) {
+						catch (const std::exception&) { // not a number, or too big for one
 							additional_info[name] = value;
 						}
 					}
@@ -485,7 +552,10 @@ namespace lbz
 		bool m_radio = false;
 		play_control::t_track_command m_command = playback_control::track_command_default;
 		size_t m_hated_skips = 0;
+		bool m_submitted = false;   // the track's listen is sent
 		radio_song m_song;
+		bool m_between = false;     // the station plays no song now
+		std::string m_skipped;      // the last title-only update logged
 		std::string m_station;
 		bool m_station_dumped = false;
 	};

@@ -60,3 +60,4 @@
 #define IDC_CHECK_FILE_TAGS                     1053
 #define IDC_EDIT_FILE_TAGS                      1054
 #define IDC_EDIT_TAG_SEPARATORS                 1055
+#define IDC_CHECK_RADIO_SPLIT                   1057

@@ -5,7 +5,8 @@ namespace lbz
 	class http_task
 	{
 	public:
-		http_task(listen_type type, json data);
+		// count: how many cached listens an import batch holds.
+		http_task(listen_type type, json data, size_t count = 0);
 
 		void run();
 
@@ -15,8 +16,10 @@ namespace lbz
 
 		json m_data;
 		listen_type m_listen_type;
+		size_t m_count;
 	};
 
-	void submit_cache();
+	// count: the batch size; smaller while a refused batch is split to find the bad listen.
+	void submit_cache(size_t count = cache_max);
 	void submit_cache_async();
 }

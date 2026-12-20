@@ -16,6 +16,7 @@ namespace lbz
 		cfg_string str_feedback_tag(guids::str_feedback_tag, defaults::str_feedback_tag);
 		cfg_bool check_skip_hated(guids::check_skip_hated, defaults::check_skip_hated);
 		cfg_bool check_radio(guids::check_radio, defaults::check_radio);
+		cfg_bool check_radio_split(guids::check_radio_split, defaults::check_radio_split);
 		cfg_int int_radio_seconds(guids::int_radio_seconds, defaults::int_radio_seconds);
 		cfg_string str_radio_tags(guids::str_radio_tags, defaults::str_radio_tags);
 		cfg_bool check_file_tags(guids::check_file_tags, defaults::check_file_tags);
@@ -40,6 +41,7 @@ namespace lbz
 			MSG_WM_INITDIALOG(OnInitDialog)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_FEEDBACK_TAG, OnChanged)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_TAG_SEPARATORS, OnChanged)
+			COMMAND_HANDLER_EX(IDC_CHECK_RADIO_SPLIT, BN_CLICKED, OnChanged)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_RETURN, OnLinkClick)
 		END_MSG_MAP()
@@ -85,6 +87,9 @@ namespace lbz
 			m_edit_radio_tags = GetDlgItem(IDC_EDIT_RADIO_TAGS);
 			pfc::setWindowText(m_edit_radio_tags, prefs::str_radio_tags);
 			m_edit_radio_tags.EnableWindow(enabled && prefs::check_radio.get_value());
+			m_check_radio_split = GetDlgItem(IDC_CHECK_RADIO_SPLIT);
+			m_check_radio_split.SetCheck(prefs::check_radio_split.get_value());
+			m_check_radio_split.EnableWindow(enabled && prefs::check_radio.get_value());
 			m_check_file_tags = GetDlgItem(IDC_CHECK_FILE_TAGS);
 			m_check_file_tags.SetCheck(prefs::check_file_tags.get_value());
 			m_check_file_tags.EnableWindow(enabled);
@@ -134,6 +139,7 @@ namespace lbz
 				if (m_check_client_details.IsChecked() != prefs::check_client_details.get_value()) return true;
 				if (m_check_skip.IsChecked() != prefs::check_skip.get_value()) return true;
 				if (m_check_radio.IsChecked() != prefs::check_radio.get_value()) return true;
+				if (m_check_radio_split.IsChecked() != prefs::check_radio_split.get_value()) return true;
 				if (static_cast<t_int64>(GetDlgItemInt(IDC_EDIT_RADIO_SECONDS, nullptr, FALSE)) != prefs::int_radio_seconds.get_value()) return true;
 				if (!pfc::getWindowText(m_edit_radio_tags).equals(prefs::str_radio_tags)) return true;
 				if (m_check_file_tags.IsChecked() != prefs::check_file_tags.get_value()) return true;
@@ -162,6 +168,7 @@ namespace lbz
 			prefs::check_client_details = m_check_client_details.IsChecked();
 			prefs::check_skip = m_check_skip.IsChecked();
 			prefs::check_radio = m_check_radio.IsChecked();
+			prefs::check_radio_split = m_check_radio_split.IsChecked();
 			prefs::int_radio_seconds = GetDlgItemInt(IDC_EDIT_RADIO_SECONDS, nullptr, FALSE);
 			prefs::str_radio_tags = pfc::getWindowText(m_edit_radio_tags);
 			prefs::check_file_tags = m_check_file_tags.IsChecked();
@@ -189,6 +196,7 @@ namespace lbz
 			m_check_radio.EnableWindow(enabled);
 			m_edit_radio_seconds.EnableWindow(enabled && m_check_radio.IsChecked());
 			m_edit_radio_tags.EnableWindow(enabled && m_check_radio.IsChecked());
+			m_check_radio_split.EnableWindow(enabled && m_check_radio.IsChecked());
 			m_check_file_tags.EnableWindow(enabled);
 			m_edit_file_tags.EnableWindow(enabled && m_check_file_tags.IsChecked());
 			m_edit_tag_separators.EnableWindow(enabled && m_check_file_tags.IsChecked());
@@ -205,6 +213,7 @@ namespace lbz
 			m_check_client_details.SetCheck(prefs::defaults::check_client_details);
 			m_check_skip.SetCheck(prefs::defaults::check_skip);
 			m_check_radio.SetCheck(prefs::defaults::check_radio);
+			m_check_radio_split.SetCheck(prefs::defaults::check_radio_split);
 			SetDlgItemInt(IDC_EDIT_RADIO_SECONDS, prefs::defaults::int_radio_seconds, FALSE);
 			pfc::setWindowText(m_edit_radio_tags, prefs::defaults::str_radio_tags);
 			m_check_file_tags.SetCheck(prefs::defaults::check_file_tags);
@@ -227,7 +236,7 @@ namespace lbz
 		}
 
 	private:
-		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_file_tags;
+		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_radio_split, m_check_file_tags;
 		CEdit m_edit_radio_seconds, m_edit_radio_tags, m_edit_file_tags, m_edit_tag_separators, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;

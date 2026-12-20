@@ -10,7 +10,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 
 - **Listen submission** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
 - **[Internet radio](#internet-radio)**: submits the songs a station announces, when turned on.
-- **Offline cache**: failed listens are stored and resubmitted later.
+- **Offline cache**: failed listens are stored and resubmitted later. A listen ListenBrainz refuses as malformed is dropped alone, with the server's reason in the console; the rest are kept. A refused user token is reported once, and the cache waits until the token changes.
 - **Love / hate** the playing or selected tracks from the `Playback > ListenBrainz` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
 - **Sync** your loves/hates from ListenBrainz at startup or on demand.
 - **`%lb_feedback%`** title formatting field to show love status in playlists.
@@ -41,6 +41,7 @@ To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` fr
 - **Send as tags the values of**: off by default. Sends every value of the named file tags (`GENRE` by default; separate names with `,` or `;`) as the listen's ListenBrainz tags. **split on** (`,;/` by default) splits a value such as `Rock; Pop` or `Rock/Pop` into separate tags at each of its characters; empty keeps values whole.
 - **Internet radio: submit songs played for at least N seconds**: off by default, 60 seconds. See [Internet radio](#internet-radio).
 - **Radio listen tags**: tags sent with every radio listen, `radio` by default; separate them with `,` or `;`. Empty sends none.
+- **Split title-only songs on the first " - "**: off by default. For stations (often Ogg) that send `Artist - Title` as the title alone; the station name is never split.
 - **Love / hate**: make the commands act on the selection instead of the playing track, sync at startup, and also save love/hate in a file tag.
 
 ### MusicBrainz preferences
@@ -148,7 +149,7 @@ Also sent when present: album artist, album, date, track/disc numbers and totals
 With `Internet radio` on, each song a station announces is shown as playing now on ListenBrainz and submitted once you have heard it for the set number of seconds. Paused time does not count.
 
 - The station must send the artist and title
-- Announcements without both (the station name, jingles, ads) are skipped
+- Announcements without both (the station name, jingles, ads) are skipped and logged in the console; the song's time stops meanwhile, so a song that comes back after a jingle is not sent twice
 - The Media Library only setting does not apply; the skip query does
 - The stream URL and the station name are sent with the listen
 

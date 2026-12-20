@@ -18,6 +18,7 @@ namespace lbz
 			static constexpr const char* str_feedback_tag = "LBLOVE";
 			static constexpr bool check_skip_hated = false;
 			static constexpr bool check_radio = false;
+			static constexpr bool check_radio_split = false;
 			static constexpr int int_radio_seconds = 60;
 			static constexpr const char* str_radio_tags = "radio";
 			static constexpr bool check_file_tags = false;
@@ -42,6 +43,7 @@ namespace lbz
 		extern cfg_string str_feedback_tag;
 		extern cfg_bool check_skip_hated;
 		extern cfg_bool check_radio;
+		extern cfg_bool check_radio_split;
 		extern cfg_int int_radio_seconds;
 		extern cfg_string str_radio_tags;
 		extern cfg_bool check_file_tags;

@@ -13,7 +13,7 @@ LANGUAGE LANG_ENGLISH, SUBLANG_ENGLISH_US
 // Dialog
 //
 
-IDD_PREFERENCES DIALOGEX 0, 0, 332, 270
+IDD_PREFERENCES DIALOGEX 0, 0, 332, 284
 STYLE DS_SETFONT | WS_CHILD
 FONT 8, "MS Shell Dlg 2", 400, 0, 0x0
 BEGIN
@@ -24,7 +24,7 @@ BEGIN
     CONTROL         "<a href=""https://listenbrainz.org/settings/"">Get token</a>", IDC_LINK_TOKEN, "SysLink", WS_TABSTOP, 270, 33, 54, 10
     LTEXT           "API root URL:", IDC_STATIC, 12, 48, 50, 8, SS_LEFT
     EDITTEXT        IDC_EDIT_API_URL, 66, 46, 196, 12, ES_AUTOHSCROLL
-    GROUPBOX        "Submission", IDC_STATIC, 4, 74, 324, 122
+    GROUPBOX        "Submission", IDC_STATIC, 4, 74, 324, 136
     AUTOCHECKBOX    "For multi-value ARTIST tags, send first value only", IDC_CHECK_ARTIST_FIRST, 12, 86, 300, 10
     AUTOCHECKBOX    "Submit Media Library tracks only", IDC_CHECK_LIBRARY, 12, 100, 300, 10
     AUTOCHECKBOX    "Submit foobar2000 and component version details", IDC_CHECK_CLIENT_DETAILS, 12, 114, 300, 10
@@ -39,11 +39,12 @@ BEGIN
     LTEXT           "seconds", IDC_STATIC, 222, 162, 40, 8
     LTEXT           "Radio listen tags:", IDC_STATIC, 24, 178, 76, 8
     EDITTEXT        IDC_EDIT_RADIO_TAGS, 104, 176, 216, 12, ES_AUTOHSCROLL
-    GROUPBOX        "Love / hate", IDC_STATIC, 4, 204, 324, 60
-    AUTOCHECKBOX    "Commands act on selected tracks, not the playing track", IDC_CHECK_FEEDBACK_SELECTION, 12, 216, 300, 10
-    AUTOCHECKBOX    "Sync loves/hates from ListenBrainz at startup", IDC_CHECK_FEEDBACK_SYNC, 12, 230, 300, 10
-    AUTOCHECKBOX    "Also save in file tag:", IDC_CHECK_FEEDBACK_TAG, 12, 246, 90, 10
-    EDITTEXT        IDC_EDIT_FEEDBACK_TAG, 104, 244, 70, 12, ES_AUTOHSCROLL | ES_UPPERCASE
+    AUTOCHECKBOX    "Split title-only songs on the first "" - "" into artist and title", IDC_CHECK_RADIO_SPLIT, 24, 194, 290, 10
+    GROUPBOX        "Love / hate", IDC_STATIC, 4, 218, 324, 60
+    AUTOCHECKBOX    "Commands act on selected tracks, not the playing track", IDC_CHECK_FEEDBACK_SELECTION, 12, 230, 300, 10
+    AUTOCHECKBOX    "Sync loves/hates from ListenBrainz at startup", IDC_CHECK_FEEDBACK_SYNC, 12, 244, 300, 10
+    AUTOCHECKBOX    "Also save in file tag:", IDC_CHECK_FEEDBACK_TAG, 12, 260, 90, 10
+    EDITTEXT        IDC_EDIT_FEEDBACK_TAG, 104, 258, 70, 12, ES_AUTOHSCROLL | ES_UPPERCASE
 END
 
 IDD_TAG_UPDATE DIALOGEX 0, 0, 420, 240

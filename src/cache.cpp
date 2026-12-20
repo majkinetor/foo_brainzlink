@@ -27,7 +27,8 @@ namespace lbz
 	void listen_cache::drop(size_t count)
 	{
 		PFC_INSYNC_WRITE(m_lock);
-		m_cache = json(m_cache.begin() + count, m_cache.end());
+		if (count >= m_cache.size()) m_cache = json::array();
+		else m_cache = json(m_cache.begin() + count, m_cache.end());
 	}
 
 	void listen_cache::reset()
@@ -49,7 +50,7 @@ namespace lbz
 	void listen_cache::get_data_raw(stream_writer* stream, abort_callback& abort)
 	{
 		PFC_INSYNC_READ(m_lock);
-		stream->write_string(m_cache.dump(), abort);
+		stream->write_string(m_cache.dump(-1, ' ', false, json::error_handler_t::replace), abort);
 	}
 
 	void listen_cache::set_data_raw(stream_reader* stream, t_size sizehint, abort_callback& abort)
