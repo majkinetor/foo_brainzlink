@@ -694,30 +694,38 @@ namespace lbz
 	{
 	public:
 		GUID get_parent() override { return context_group; }
-		unsigned get_num_items() override { return 6; }
+		unsigned get_num_items() override { return 7; }
 
 		void get_item_name(unsigned index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Love", "Hate", "Remove love/hate", "Sync loves/hates", "Play loved tracks", "Write love/hate tags" };
+			static const char* names[] = { "Love", "Hate", "Remove love/hate", "Sync loves/hates", "Play loved tracks", "Write love/hate tags", "Skip hated tracks" };
 			out = names[index];
 		}
 
 		GUID get_item_guid(unsigned index) override
 		{
-			static const GUID ids[] = { guids::context_love, guids::context_hate, guids::context_remove, guids::context_sync, guids::context_play_loved, guids::context_write_tags };
+			static const GUID ids[] = { guids::context_love, guids::context_hate, guids::context_remove, guids::context_sync, guids::context_play_loved, guids::context_write_tags, guids::context_skip_hated };
 			return ids[index];
 		}
 
 		bool get_item_description(unsigned index, pfc::string_base& out) override
 		{
-			static const char* d[] = { "Love the selected tracks on ListenBrainz, or remove the love if all are loved already.", "Hate the selected tracks on ListenBrainz, or remove the hate if all are hated already.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it.", "Write synced loves/hates to a file tag in the Media Library." };
+			static const char* d[] = { "Love the selected tracks on ListenBrainz, or remove the love if all are loved already.", "Hate the selected tracks on ListenBrainz, or remove the hate if all are hated already.", "Remove love/hate of the selected tracks on ListenBrainz.", "Download your loves/hates from ListenBrainz.", "Put loved tracks from the Media Library into the \"ListenBrainz loved\" playlist and play it.", "Write synced loves/hates to a file tag in the Media Library.", "Skip hated tracks when playback reaches them; a track you pick to play is not skipped." };
 			out = d[index];
 			return true;
 		}
 
+		bool context_get_display(unsigned index, metadb_handle_list_cref data, pfc::string_base& out, unsigned& displayflags, const GUID& caller) override
+		{
+			const bool ok = contextmenu_item_simple::context_get_display(index, data, out, displayflags, caller);
+			if (index == 6 && prefs::check_skip_hated.get_value()) displayflags |= FLAG_CHECKED;
+			return ok;
+		}
+
 		void context_command(unsigned index, metadb_handle_list_cref data, const GUID&) override
 		{
-			if (index == 3) sync_feedback(true);
+			if (index == 6) prefs::check_skip_hated = !prefs::check_skip_hated.get_value();
+			else if (index == 3) sync_feedback(true);
 			else if (index == 4) play_loved();
 			else if (index == 5) write_all_tags();
 			else send_feedback(data, score_for(index));
