@@ -33,6 +33,7 @@ namespace lbz::mb
 		cfg_string client_id(guids::client_id, "");
 		cfg_string client_secret(guids::client_secret, "");
 		cfg_bool sync_startup(guids::sync_startup, false);
+		cfg_string followed(guids::followed, "");
 		cfg_int panel_filter(guids::panel_filter, 0);
 		cfg_int panel_sort_collections(guids::panel_sort_collections, 0);
 		cfg_int panel_sort_items(guids::panel_sort_items, 0);
@@ -582,7 +583,7 @@ namespace lbz::mb
 					{
 						json items = json::array();
 						for (const auto& i : c.items) items.push_back(json::array({ i.mbid, i.title, i.artist, i.group }));
-						list.push_back({ { "id", c.id }, { "name", c.name }, { "type", c.type }, { "items", items } });
+						list.push_back({ { "id", c.id }, { "name", c.name }, { "type", c.type }, { "owner", c.owner }, { "items", items } });
 					}
 					j["collections"] = list;
 				}
@@ -598,6 +599,7 @@ namespace lbz::mb
 				{
 					if (!c.is_object() || !c["id"].is_string() || !c["name"].is_string() || !c["type"].is_string()) continue;
 					collection out{ c["id"].get<std::string>(), c["name"].get<std::string>(), c["type"].get<std::string>(), {} };
+					if (c["owner"].is_string()) out.owner = c["owner"].get<std::string>();
 					if (c["items"].is_array())
 						for (auto& i : c["items"])
 							if (i.is_array() && i.size() >= 3 && i[0].is_string() && i[1].is_string() && i[2].is_string())
@@ -914,7 +916,19 @@ namespace lbz::mb
 			}
 
 		log_line(std::string(only_one ? "Sync of \"" + one_name + "\"" : only_new ? "Sync of new collections" : "Sync") + " started: collections of " + user + " on " + c.root + (interactive ? "" : " (in the background)"));
-		std::thread([c, user, interactive, only_new, only_id, cached = std::move(cached)]() mutable
+		// Other editors' public collections named in the preferences, by MBID (a link holds one).
+		std::vector<std::string> followed_ids;
+		{
+			static const std::regex uuid_re("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}");
+			const std::string text = prefs::followed.get_ptr();
+			for (std::sregex_iterator it(text.begin(), text.end(), uuid_re), end; it != end; ++it)
+			{
+				std::string id = it->str();
+				std::transform(id.begin(), id.end(), id.begin(), [](unsigned char ch) { return (char)std::tolower(ch); });
+				if (std::find(followed_ids.begin(), followed_ids.end(), id) == followed_ids.end()) followed_ids.push_back(id);
+			}
+		}
+		std::thread([c, user, interactive, only_new, only_id, followed_ids, cached = std::move(cached)]() mutable
 			{
 				std::string error;
 				const auto t0 = gate::clock::now();
@@ -937,6 +951,31 @@ namespace lbz::mb
 							list.push_back({ x["id"].get<std::string>(), x["name"].get<std::string>(), type, {} });
 						}
 						if (r["collections"].size() < 100) break;
+					}
+					for (const auto& id : followed_ids)
+					{
+						if (std::any_of(list.begin(), list.end(), [&](const collection& x) { return x.id == id; })) continue;
+						if (!only_id.empty() && id != only_id && !cached.count(id)) continue;
+						try
+						{
+							json r = api(c, "GET", "/collection/" + id);
+							if (!r.is_object() || !r["name"].is_string() || !r["entity-type"].is_string()) throw std::runtime_error("unexpected response");
+							const std::string type = r["entity-type"].get<std::string>();
+							const std::string name = r["name"].get<std::string>();
+							if (type != "recording" && type != "release")
+							{
+								log_line("Skipped " + name + ": a collection of " + type + "s (only recordings and releases are supported)");
+								continue;
+							}
+							std::string owner = r["editor"].is_string() ? r["editor"].get<std::string>() : "?";
+							if (owner == user) owner.clear();
+							log_line("Public collection " + name + " of " + (owner.empty() ? user : owner) + " (" + type + ")");
+							list.push_back({ id, name, type, {}, owner });
+						}
+						catch (const std::exception& e)
+						{
+							log_line("Skipped public collection " + id + ": " + e.what() + " (private, deleted or not on this server?)");
+						}
 					}
 
 					{

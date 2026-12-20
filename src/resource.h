@@ -51,6 +51,7 @@
 #define IDC_MB_LOG_COPY                         1047
 #define IDC_MB_LOG_CLEAR                        1048
 #define IDC_MB_SEARCH                           1049
+#define IDC_MB_FOLLOWED                         1056
 #define IDC_CHECK_RADIO                         1050
 #define IDC_EDIT_RADIO_SECONDS                  1051
 #define IDC_EDIT_RADIO_TAGS                     1052

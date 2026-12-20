@@ -245,7 +245,7 @@ namespace lbz::mb
 				for (const auto& c : m_list)
 				{
 					coll_info info;
-					info.name = os(c.name);
+					info.name = os(c.owner.empty() ? c.name : c.name + " (" + c.owner + ")");
 					info.key = lower(info.name);
 					for (const auto& i : c.items)
 					{
@@ -523,7 +523,8 @@ namespace lbz::mb
 					append(MF_STRING, cmd_open, L"Open on MusicBrainz");
 					append(MF_STRING | (signed_in() && !is_syncing() ? 0 : MF_GRAYED), cmd_sync, L"Sync");
 					append(MF_STRING | (signed_in() && !is_syncing() ? 0 : MF_GRAYED), cmd_sync_new, L"Sync new collections");
-					append(MF_STRING, cmd_delete, L"Delete...");
+					const collection* sel = selected();
+					append(MF_STRING | (sel && sel->owner.empty() ? 0 : MF_GRAYED), cmd_delete, L"Delete...");
 				}
 				else
 				{
@@ -533,7 +534,8 @@ namespace lbz::mb
 					append(MF_STRING | (local ? 0 : MF_GRAYED), cmd_item_play, L"Play");
 					append(MF_STRING, cmd_item_open, L"Open on MusicBrainz");
 					append(MF_SEPARATOR, 0, nullptr);
-					append(MF_STRING, cmd_item_remove, L"Remove from collection");
+					const collection* sel = selected();
+					append(MF_STRING | (sel && sel->owner.empty() ? 0 : MF_GRAYED), cmd_item_remove, L"Remove from collection");
 				}
 				const int cmd = (int)TrackPopupMenu(hmenu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, 0, m_hWnd, nullptr);
 				DestroyMenu(hmenu);

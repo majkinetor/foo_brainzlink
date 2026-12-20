@@ -18,6 +18,7 @@ namespace lbz::mb
 		static constexpr GUID token_expiry = { 0x253b56bc, 0x6ebc, 0x9539, { 0x68, 0xc3, 0xe1, 0x94, 0xfc, 0x4f, 0x62, 0x96 } };
 		static constexpr GUID token_server = { 0x509ddcf2, 0x7f40, 0xf879, { 0x63, 0xa1, 0x45, 0x1b, 0x04, 0x24, 0x1b, 0x76 } };
 		static constexpr GUID user = { 0x8cf2c28f, 0x6362, 0x4243, { 0xd9, 0xcb, 0x10, 0x0e, 0x7a, 0x49, 0x47, 0x05 } };
+		static constexpr GUID followed = { 0xcb8d4bd0, 0x0f5a, 0x4f23, { 0xb7, 0xd9, 0x71, 0x4c, 0x19, 0x4b, 0xf3, 0xe4 } };
 		static constexpr GUID sync_startup = { 0x8ec5229e, 0xa769, 0x09de, { 0x86, 0x8c, 0x63, 0xb9, 0xa6, 0x15, 0x40, 0x00 } };
 		static constexpr GUID store = { 0x3ba1ff09, 0x7bde, 0xd313, { 0x2d, 0x2d, 0xe6, 0xfe, 0x77, 0xad, 0x6d, 0x56 } };
 		static constexpr GUID mainmenu_group = { 0xa13f0073, 0x8c30, 0x9aa0, { 0xa1, 0x90, 0x21, 0x7b, 0x63, 0xe8, 0x31, 0x7d } };
@@ -53,6 +54,7 @@ namespace lbz::mb
 		extern cfg_string client_id;
 		extern cfg_string client_secret;
 		extern cfg_bool sync_startup;
+		extern cfg_string followed; // public collections of other editors: links or MBIDs, one per line
 		extern cfg_int panel_filter;
 		extern cfg_int panel_sort_collections; // 0 server order, column + 1, negative descending
 		extern cfg_int panel_sort_items;
@@ -92,6 +94,7 @@ namespace lbz::mb
 	{
 		std::string id, name, type; // type: "recording" or "release"
 		std::vector<item> items;
+		std::string owner; // empty: the signed-in user's; otherwise another editor's public collection (read-only)
 	};
 
 	std::vector<collection> collections();

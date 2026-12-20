@@ -47,15 +47,16 @@ To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` fr
 
 `File > Preferences > Tools > BrainzLink > MusicBrainz`
 
-| Setting                     | Does                                                                                                 |
-| --------------------------- | ---------------------------------------------------------------------------------------------------- |
-| Server                      | `musicbrainz.org`, `beta.musicbrainz.org`, `test.musicbrainz.org (sandbox)` or `Custom`              |
-| Custom URL                  | The server for `Custom`; shown only for `Custom`                                                     |
-| Client ID, Client secret    | Shown only for `Custom`: an installed application you register on that server                        |
-| Sign in... / Finish sign-in | Opens the MusicBrainz authorize page; paste the code it shows and click `Finish sign-in`             |
-| Sign out                    | Same button once signed in: forgets the account and its cached collections; the code row shows again |
-| Sync collections at startup | Syncs collections when foobar2000 starts                                                             |
-| Sync now                    | Syncs collections and shows the result below the buttons                                             |
+| Setting                             | Does                                                                                                                                       |
+| ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| Server                              | `musicbrainz.org`, `beta.musicbrainz.org`, `test.musicbrainz.org (sandbox)` or `Custom`                                                    |
+| Custom URL                          | The server for `Custom`; shown only for `Custom`                                                                                           |
+| Client ID, Client secret            | Shown only for `Custom`: an installed application you register on that server                                                              |
+| Sign in... / Finish sign-in         | Opens the MusicBrainz authorize page; paste the code it shows and click `Finish sign-in`                                                   |
+| Sign out                            | Same button once signed in: forgets the account and its cached collections; the code row shows again                                       |
+| Sync collections at startup         | Syncs collections when foobar2000 starts                                                                                                   |
+| Sync now                            | Syncs collections and shows the result below the buttons                                                                                   |
+| Public collections of other editors | Links or MBIDs, one per line, e.g. `https://musicbrainz.org/collection/c09b0b62-ba4a-419c-8c2f-f0a01379d33d`: synced with yours, read-only |
 
 ## Love and hate
 
@@ -106,6 +107,8 @@ Sign in first in the [preferences](#musicbrainz-preferences). Recording and rele
 | Sync new collections       | Downloads only the collections not synced yet    |
 
 Only recording and release collections are synced; the log names the others it skips.
+
+Public collections of other editors, listed in the [preferences](#musicbrainz-preferences), are synced with yours and show their owner after the name. They are read-only: they are not offered in `Add to collection` or `Remove from collection`.
 
 Show the collections of a track in a playlist column or the status bar with `%mb_collections%`, e.g. `EH Player, Nice tracks`.
 

@@ -286,7 +286,7 @@ namespace lbz::mb
 			collections_popup(bool add, metadb_handle_list_cref data) : m_add(add)
 			{
 				for (const auto& c : collections())
-					if (add || holds_any(c, data)) m_children.push_back(std::make_unique<collection_leaf>(c, add));
+					if (c.owner.empty() && (add || holds_any(c, data))) m_children.push_back(std::make_unique<collection_leaf>(c, add));
 			}
 
 			bool get_display_data(pfc::string_base& out, unsigned& flags, metadb_handle_list_cref, const GUID&) override
