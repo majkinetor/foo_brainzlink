@@ -88,7 +88,7 @@ namespace lbz
 			m_check_file_tags.SetCheck(prefs::check_file_tags.get_value());
 			m_check_file_tags.EnableWindow(enabled);
 			m_edit_file_tags = GetDlgItem(IDC_EDIT_FILE_TAGS);
-			pfc::setWindowText(m_edit_file_tags, m_edit_tag_separators, prefs::str_file_tags);
+			pfc::setWindowText(m_edit_file_tags, prefs::str_file_tags);
 			m_edit_file_tags.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_file_tags));
 			m_edit_file_tags.EnableWindow(enabled && prefs::check_file_tags.get_value());
 			m_edit_tag_separators = GetDlgItem(IDC_EDIT_TAG_SEPARATORS);
@@ -227,7 +227,7 @@ namespace lbz
 
 	private:
 		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_file_tags;
-		CEdit m_edit_radio_seconds, m_edit_radio_tags, m_edit_file_tags, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
+		CEdit m_edit_radio_seconds, m_edit_radio_tags, m_edit_file_tags, m_edit_tag_separators, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;
 	};
