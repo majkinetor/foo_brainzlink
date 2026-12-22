@@ -45,7 +45,9 @@ namespace lbz::mb
 
 		std::string search_query(const file_info& info, entity which)
 		{
-			std::string artist = meta(info, which == e_recording ? "ARTIST" : "ALBUM ARTIST");
+			const bool track_artist = which == e_recording || which == e_artist;
+			std::string artist = track_artist ? "" : meta(info, "ALBUM ARTIST");
+			if (artist.empty() && !track_artist) artist = meta(info, "ALBUMARTIST");
 			if (artist.empty()) artist = meta(info, "ARTIST");
 			switch (which)
 			{
