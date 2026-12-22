@@ -9,7 +9,7 @@ namespace lbz::mb
 {
 	namespace
 	{
-		enum entity { e_recording, e_release, e_release_group, e_artist, e_count };
+		enum entity { e_recording, e_release, e_release_group, e_artist, e_label, e_count };
 
 		struct entity_def
 		{
@@ -25,6 +25,7 @@ namespace lbz::mb
 			{ "release", "release", "MUSICBRAINZ_ALBUMID", "MUSICBRAINZ ALBUM ID", "release" },
 			{ "release-group", "release_group", "MUSICBRAINZ_RELEASEGROUPID", "MUSICBRAINZ RELEASE GROUP ID", "release group" },
 			{ "artist", "artist", "MUSICBRAINZ_ARTISTID", "MUSICBRAINZ ARTIST ID", "artist" },
+			{ "label", "label", "MUSICBRAINZ_LABELID", "MUSICBRAINZ LABEL ID", "label" },
 		};
 
 		static constexpr size_t open_cap = 10;
@@ -51,6 +52,7 @@ namespace lbz::mb
 			case e_recording: return meta(info, "TITLE") + (artist.empty() ? "" : " " + artist);
 			case e_release:
 			case e_release_group: return meta(info, "ALBUM") + (artist.empty() ? "" : " " + artist);
+			case e_label: { std::string l = meta(info, "LABEL"); return l.empty() ? meta(info, "PUBLISHER") : l; }
 			default: return artist;
 			}
 		}
@@ -137,13 +139,13 @@ namespace lbz::mb
 	class mb_main_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_sync, cmd_sync_new, cmd_seed, cmd_log, cmd_count };
+		enum { cmd_recording, cmd_release, cmd_release_group, cmd_artist, cmd_label, cmd_sync, cmd_sync_new, cmd_seed, cmd_log, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
 		GUID get_command(t_uint32 index) override
 		{
-			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_sync, guids::main_sync_new, guids::main_seed, guids::main_log };
+			static const GUID ids[] = { guids::main_open_recording, guids::main_open_release, guids::main_open_release_group, guids::main_open_artist, guids::main_open_label, guids::main_sync, guids::main_sync_new, guids::main_seed, guids::main_log };
 			if (index >= cmd_count) uBugCheck();
 			return ids[index];
 		}
@@ -152,7 +154,7 @@ namespace lbz::mb
 
 		void get_name(t_uint32 index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Sync collections", "Sync new collections", "Add release to MusicBrainz from playlist...", "Log" };
+			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Open label", "Sync collections", "Sync new collections", "Add release to MusicBrainz from playlist...", "Log" };
 			out = names[index];
 		}
 
@@ -200,20 +202,20 @@ namespace lbz::mb
 	class mb_context_static : public contextmenu_item_simple
 	{
 	public:
-		enum { i_recording, i_release, i_release_group, i_artist, i_seed, i_sync, i_sync_new, i_count };
+		enum { i_recording, i_release, i_release_group, i_artist, i_label, i_seed, i_sync, i_sync_new, i_count };
 
 		GUID get_parent() override { return context_group; }
 		unsigned get_num_items() override { return i_count; }
 
 		void get_item_name(unsigned index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Add release to MusicBrainz...", "Sync collections", "Sync new collections" };
+			static const char* names[] = { "Open recording", "Open release", "Open release group", "Open artist", "Open label", "Add release to MusicBrainz...", "Sync collections", "Sync new collections" };
 			out = names[index];
 		}
 
 		GUID get_item_guid(unsigned index) override
 		{
-			static const GUID ids[] = { guids::ctx_open_recording, guids::ctx_open_release, guids::ctx_open_release_group, guids::ctx_open_artist, guids::ctx_seed, guids::ctx_sync, guids::ctx_sync_new };
+			static const GUID ids[] = { guids::ctx_open_recording, guids::ctx_open_release, guids::ctx_open_release_group, guids::ctx_open_artist, guids::ctx_open_label, guids::ctx_seed, guids::ctx_sync, guids::ctx_sync_new };
 			return ids[index];
 		}
 

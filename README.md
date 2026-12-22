@@ -93,7 +93,7 @@ Commands are in the `Playback > MusicBrainz` menu (playing track, or the selecti
 
 ### Open on MusicBrainz
 
-`Open recording`, `Open release`, `Open release group` and `Open artist` open the page from the `MUSICBRAINZ_TRACKID`, `MUSICBRAINZ_ALBUMID`, `MUSICBRAINZ_RELEASEGROUPID` or `MUSICBRAINZ_ARTISTID` tag. A track without it opens a search by its title, album or artist. At most 10 pages open at once.
+`Open recording`, `Open release`, `Open release group`, `Open artist` and `Open label` open the page from the `MUSICBRAINZ_TRACKID`, `MUSICBRAINZ_ALBUMID`, `MUSICBRAINZ_RELEASEGROUPID`, `MUSICBRAINZ_ARTISTID` or `MUSICBRAINZ_LABELID` tag. A track without it opens a search by its title, album, artist or label (`LABEL`, else `PUBLISHER`). `MUSICBRAINZ_LABELID` isn't written by Picard by default; a plugin such as Label Variables adds it. At most 10 pages open at once.
 
 ### Collections
 
