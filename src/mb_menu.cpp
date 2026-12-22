@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "musicbrainz.h"
+#include "ufid.h"
 #include <memory>
 #include <set>
 
@@ -75,11 +76,12 @@ namespace lbz::mb
 			const std::string base = root();
 			for (size_t i = 0; i < tracks.get_count() && urls.size() < open_cap; ++i)
 			{
+				if (which == e_recording) ufid::learn(tracks[i]); // an MP3's recording MBID may be only in its UFID frame
 				metadb_info_container::ptr ref;
 				if (!tracks[i]->get_info_ref(ref)) continue;
 				const file_info& info = ref->info();
 				std::string url;
-				if (const char* m = entity_mbid(info, e)) url = base + "/" + e.path + "/" + m;
+				if (const char* m = which == e_recording ? recording_mbid(info) : entity_mbid(info, e)) url = base + "/" + e.path + "/" + m;
 				else
 				{
 					std::string q = search_query(info, which);
