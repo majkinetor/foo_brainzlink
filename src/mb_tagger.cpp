@@ -303,6 +303,7 @@ enum
 	merge,
 	more,
 	open,
+	ruleMenu,
 	last
 };
 struct Candidate
@@ -332,8 +333,49 @@ class Dialog : public CDialogImpl<Dialog>
 	fb2k::CCoreDarkModeHooks dark;
 	shared_ptr<atomic_bool> alive = make_shared<atomic_bool>(true);
 	shared_ptr<atomic_bool> cancel = make_shared<atomic_bool>(false);
-	string server = root(), target;
-	titleformat_object::ptr script;
+	string server = root(), lastQuery;
+	int lastKind = -1;
+	struct Rule
+	{
+		string tag, spec;
+		titleformat_object::ptr compiled;
+	};
+	vector<Rule> rules;
+	void showRules()
+	{
+		CMenu menu;
+		menu.CreatePopupMenu();
+		int n = 0;
+		for (auto &r : rules)
+			menu.AppendMenu(MF_STRING, ++n, wide(r.tag + " = " + r.spec).c_str());
+		menu.AppendMenu(MF_STRING, 10001, L"New rule");
+		menu.AppendMenu(MF_STRING, 10002, L"Show variables");
+		menu.AppendMenu(MF_STRING, 10003, L"Clear all rules");
+		CRect rect;
+		GetDlgItem(ruleMenu).GetWindowRect(&rect);
+		int pick = menu.TrackPopupMenu(TPM_RETURNCMD | TPM_LEFTALIGN, rect.left, rect.bottom, m_hWnd);
+		if (!pick)
+			return;
+		if (pick == 10002)
+		{
+			auto &f = current();
+			string msg = "Original file tags (prefix original_) and release values (prefix mb_):";
+			for (auto &[k, v] : f.old)
+				msg += "\r\n%original_" + lower(k) + "%  =  " + join(v);
+			if (f.match >= 0)
+				for (auto &[k, v] : group().release->tracks[f.match].tags)
+					msg += "\r\n%mb_" + lower(k) + "%  =  " + join(v);
+			MessageBox(wide(msg).c_str(), L"Title formatting variables", MB_OK);
+			return;
+		}
+		if (pick == 10003)
+		{
+			rules.clear();
+			showDiff();
+		}
+		pfc::setWindowText(GetDlgItem(ruleField), pick <= n ? rules[pick - 1].tag.c_str() : "");
+		pfc::setWindowText(GetDlgItem(rule), pick <= n ? rules[pick - 1].spec.c_str() : "");
+	}
 	int gi = 0, fi = 0, offset = 0;
 	unsigned searchSeq = 0;
 	bool drawing = false, saving = false;
@@ -422,6 +464,7 @@ class Dialog : public CDialogImpl<Dialog>
 		                                          {apply, L"Set value"},
 		                                          {removeTag, L"Remove"},
 		                                          {save, L"Save checked files..."},
+		                                          {ruleMenu, L"Rules..."},
 		                                          {setRule, L"Preview rule"},
 		                                          {split, L"Split file"},
 		                                          {merge, L"Move to group"},
@@ -492,7 +535,7 @@ class Dialog : public CDialogImpl<Dialog>
 		     b);
 		line({{diff, 1}}, freeH - freeH * 45 / 100);
 		line({{scope, 14}, {accept, 14}, {keep, 8}, {edit, 39}, {apply, 10}, {removeTag, 10}}, b);
-		line({{ruleField, 20}, {rule, 65}, {setRule, 15}}, b);
+		line({{ruleMenu, 11}, {ruleField, 18}, {rule, 56}, {setRule, 15}}, b);
 		line({{status, 78}, {save, 22}}, b);
 		for (int id : {groups, files, tracks, diff})
 		{
@@ -536,15 +579,26 @@ class Dialog : public CDialogImpl<Dialog>
 				continue;
 			t[actual] = v;
 		}
-		if (script.is_valid())
+		if (!rules.empty())
 		{
 			file_info_impl info;
 			write(info, f.old);
 			write(info, t);
-			pfc::string8 out;
-			f.h->format_title_from_external_info(info, nullptr, out, script, nullptr);
-			if (out.length() && strcmp(out.get_ptr(), "?"))
-				t[target] = {out.get_ptr()};
+			for (auto &[k, v] : f.old)
+				write(info, {{"ORIGINAL_" + k, v}});
+			for (auto &[k, v] : g.release->tracks[f.match].tags)
+				write(info, {{"MB_" + k, v}});
+			for (auto &r : rules)
+			{
+				pfc::string8 out;
+				f.h->format_title_from_external_info(info, nullptr, out, r.compiled, nullptr);
+				if (out.length() && strcmp(out.get_ptr(), "?"))
+				{
+					auto name = key(f.old, r.tag);
+					t[name] = {out.get_ptr()};
+					write(info, {{name, t[name]}});
+				}
+			}
 		}
 		return t;
 	}
@@ -778,6 +832,10 @@ class Dialog : public CDialogImpl<Dialog>
 			}
 			q = escaped;
 		}
+		if (lastQuery != q || lastKind != mode)
+			append = false;
+		lastQuery = q;
+		lastKind = mode;
 		if (!append)
 		{
 			offset = 0;
@@ -798,7 +856,7 @@ class Dialog : public CDialogImpl<Dialog>
 					for (auto &m : x["media"])
 						detail += " " + str(m, "format") + " (" + str(m, "track-count") + ")";
 					for (auto &l : x["label-info"])
-						detail += " " + str(l, "catalog-number");
+						detail += " " + str(l["label"], "name") + " " + str(l, "catalog-number");
 					if (is_uuid(str(x, "id").c_str()))
 						found.push_back(
 						    {str(x, "id"), artist + " - " + str(x, "title") + " " + str(x, "disambiguation"), detail});
@@ -881,6 +939,9 @@ class Dialog : public CDialogImpl<Dialog>
 	}
 	void saveFiles()
 	{
+		// Some replacement list controls do not send an item-state notification for a checkbox.
+		for (int i = 0; i < (int)group().files.size(); ++i)
+			group().files[i].checked = list(files).GetCheckState(i) != 0;
 		auto plan = make_shared<map<string, Patch>>();
 		metadb_handle_list items;
 		size_t changes = 0, skipped = 0;
@@ -890,8 +951,13 @@ class Dialog : public CDialogImpl<Dialog>
 				if (!f.checked)
 					continue;
 				string path = f.h->get_path();
-				if (f.match < 0 || f.h->get_subsong_index() != 0 || path.find("file://") != 0)
+				if (f.match < 0 || f.h->get_subsong_index() != 0 ||
+				    foobar2000_io::filesystem::g_is_remote_or_unrecognized(path.c_str()))
 				{
+					log_line("Tagger skipped " + f.name +
+					         (f.match < 0                ? " (unmatched)"
+					          : f.h->get_subsong_index() ? " (subsong)"
+					                                     : " (remote or unknown filesystem)"));
 					++skipped;
 					continue;
 				}
@@ -944,7 +1010,10 @@ class Dialog : public CDialogImpl<Dialog>
 				return false;
 			auto &p = it->second;
 			if (snapshot(info) != p.old)
+			{
+				log_line("Tagger skipped stale file: " + string(h->get_path()));
 				return false;
+			}
 			string path = h->get_path();
 			if (path.size() >= 4 && lower(path.substr(path.size() - 4)) == ".mp3" && ufid::file_id(path.c_str()) != p.hidden)
 				return false;
@@ -1095,7 +1164,7 @@ class Dialog : public CDialogImpl<Dialog>
 			if (id == assign)
 			{
 				int i = selected(tracks);
-				if (i < 0)
+				if (i < 0 || i >= (int)results.size())
 					return 0;
 				rid = results[i].id;
 			}
@@ -1113,12 +1182,13 @@ class Dialog : public CDialogImpl<Dialog>
 			waiting.erase(std::remove(waiting.begin(), waiting.end(), gi), waiting.end());
 			++searchSeq;
 			results.clear();
+			redraw();
 			fetchRelease(gi, lower(rid));
 		}
 		else if (id == assign || id == clearMatch)
 		{
 			int n = id == assign ? selected(tracks) : -1;
-			if (id == assign && (!g.release || n < 0))
+			if (id == assign && (!g.release || n < 0 || n >= (int)g.release->tracks.size()))
 				return 0;
 			if (n >= 0)
 				for (auto &other : g.files)
@@ -1190,6 +1260,8 @@ class Dialog : public CDialogImpl<Dialog>
 		}
 		else if (id == keep || id == accept || id == apply || id == removeTag)
 			decide(id);
+		else if (id == ruleMenu)
+			showRules();
 		else if (id == setRule)
 		{
 			auto spec = text(rule), k = text(ruleField);
@@ -1202,8 +1274,16 @@ class Dialog : public CDialogImpl<Dialog>
 				say("Enter a valid destination tag and foobar2000 title formatting expression.");
 				return 0;
 			}
-			script = compiled;
-			target = k;
+			auto found = find_if(rules.begin(), rules.end(), [&](const Rule &r) { return r.tag == k; });
+			if (spec.empty())
+			{
+				if (found != rules.end())
+					rules.erase(found);
+			}
+			else if (found != rules.end())
+				*found = {k, spec, compiled};
+			else
+				rules.push_back({k, spec, compiled});
 			showDiff();
 		}
 		else if (id == save)
