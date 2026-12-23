@@ -20,6 +20,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 - **Custom server** support via the API root URL.
 - **[Open on MusicBrainz](#open-on-musicbrainz)**: the recording, release, release group or artist of the playing or selected tracks.
 - **[MusicBrainz collections](#collections)**: add and remove tracks, show them with `%mb_collections%`, browse and play them in a panel.
+- **[Tag files](#tag-files)**: match a mixed selection to MusicBrainz releases and review tag changes before saving.
 - **[Add release to MusicBrainz](#add-release-to-musicbrainz)**: opens the release editor filled in from an album's tags.
 
 ## Requirements and installation
@@ -124,6 +125,17 @@ Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Col
 - **Play** or double-click a collection: fills its own playlist, `MB: <collection name>`, with the local tracks and plays it. Double-click an item to start there, or a missing one to open it on MusicBrainz.
 - Right-click a collection: `Play`, `Send to playlist`, `Open on MusicBrainz`, `Sync`, `Sync new collections`, `Delete...`. Right-click an item: `Play`, `Open on MusicBrainz`, `Remove from collection`.
 - `New...` and `Delete...` open the MusicBrainz website, where collections are created and deleted; sync afterwards (`Sync new collections` fetches just the new one).
+
+### Tag files
+
+Select files and choose **MusicBrainz > Tag files...**. Tagged releases load automatically. Select a group on the left, a file in the middle and a release track on the right. **Next issue** finds unmatched files.
+
+- **Search** looks up releases or recordings. Double-click a result to load its edition. **More** gets another page. Use **Raw release query** for [field searches](https://musicbrainz.org/doc/MusicBrainz_API/Search#Release) or **Release group ID** to compare editions.
+- **Load MBID / URL** loads a release from the search box. **Stop** discards pending results. **Refresh all** reloads linked groups and resets their matches and decisions.
+- **Match / swap** assigns the highlighted track. **Split file** starts a group. To move a file, enter a group number in the value box below the diff and click **Move to group**.
+- Choose **Standard tags**, **IDs only** or **Fill missing**. Select a field to keep, replace, edit or remove it for the file, release or batch. Separate multiple values with a vertical bar. **All tags** includes unchanged fields.
+- **Preview rule** applies a destination tag and a [title formatting expression](https://wiki.hydrogenaud.io/index.php?title=Foobar2000:Title_Formatting_Reference) to proposed tags across the batch. Try `YEAR` and `$year(%date%)`. Clear the expression and preview again to disable it. Explicit decisions take priority.
+- **Save checked files** writes reviewed changes across groups. Unmatched tracks, streams and nonzero subsongs are skipped. Conflicting MP3 recording identifiers block saving. Reopen externally changed files for a fresh comparison.
 
 ### Add release to MusicBrainz
 

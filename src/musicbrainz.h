@@ -153,7 +153,9 @@ namespace lbz::mb
 
 	// ---- seeding ---------------------------------------------------------------
 
-	void seed_release(metadb_handle_list_cref tracks);
+	void tag_files(metadb_handle_list_cref items);
+    json tag_lookup(const std::string& server, const std::string& path, const std::string& query);
+    void seed_release(metadb_handle_list_cref tracks);
 
 	void popup(const std::string& msg, const char* title);
 }

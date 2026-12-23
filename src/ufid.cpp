@@ -93,7 +93,9 @@ namespace lbz::ufid
 		FB2K_SERVICE_FACTORY(library_watch);
 	}
 
-	const char* recording_for(const file_info& info)
+	std::string file_id(const char* path) { return read(path); }
+
+    const char* recording_for(const file_info& info)
 	{
 		const char* rt = release_track(info);
 		if (!rt) return nullptr;

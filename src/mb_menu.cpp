@@ -264,20 +264,20 @@ namespace lbz::mb
 	class mb_context_static : public contextmenu_item_simple
 	{
 	public:
-		enum { i_seed, i_sync, i_sync_new, i_count };
+		enum { i_seed, i_sync, i_sync_new, i_tag, i_count };
 
 		GUID get_parent() override { return context_group; }
 		unsigned get_num_items() override { return i_count; }
 
 		void get_item_name(unsigned index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Add release to MusicBrainz...", "Sync collections", "Sync new collections" };
+			static const char* names[] = { "Add release to MusicBrainz...", "Sync collections", "Sync new collections", "Tag files..." };
 			out = names[index];
 		}
 
 		GUID get_item_guid(unsigned index) override
 		{
-			static const GUID ids[] = { guids::ctx_seed, guids::ctx_sync, guids::ctx_sync_new };
+			static const GUID ids[] = { guids::ctx_seed, guids::ctx_sync, guids::ctx_sync_new, {0xae9040d1,0xec30,0x4b9c,{0xa4,0x22,0x72,0xfd,0x81,0xd1,0xa9,0x23}} };
 			return ids[index];
 		}
 
@@ -285,7 +285,8 @@ namespace lbz::mb
 
 		bool get_item_description(unsigned index, pfc::string_base& out) override
 		{
-			if (index == i_seed) out = "Open the MusicBrainz release editor pre-filled from the selected tracks of one album.";
+			if (index == i_tag) out = "Match files to MusicBrainz releases and review tag changes.";
+			else if (index == i_seed) out = "Open the MusicBrainz release editor pre-filled from the selected tracks of one album.";
 			else if (index == i_sync_new) out = "Download only the collections not synced yet; the synced ones keep their items.";
 			else out = "Download your MusicBrainz recording and release collections.";
 			return true;
@@ -301,7 +302,8 @@ namespace lbz::mb
 
 		void context_command(unsigned index, metadb_handle_list_cref data, const GUID&) override
 		{
-			if (index == i_seed) seed_release(data);
+			if (index == i_tag) tag_files(data);
+			else if (index == i_seed) seed_release(data);
 			else sync(true, index == i_sync_new);
 		}
 	};

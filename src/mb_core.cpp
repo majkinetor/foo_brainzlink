@@ -743,7 +743,16 @@ namespace lbz::mb
 		}
 	}
 
-	std::string root()
+	json tag_lookup(const std::string& server, const std::string& path, const std::string& query)
+    {
+        auto url = server + "/ws/2/" + path + "&fmt=json";
+        if (!query.empty()) url += "&query=" + url_encode(query);
+        auto r = mb_http("GET", url, "Accept: application/json\r\n", {}, true);
+        if (r.status != 200) throw std::runtime_error(error_text(r));
+        return json::parse(r.body);
+    }
+
+    std::string root()
 	{
 		return root_for((int)prefs::server.get_value(), prefs::custom_url.get_ptr());
 	}

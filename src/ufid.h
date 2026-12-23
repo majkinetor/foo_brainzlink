@@ -6,7 +6,8 @@
 namespace lbz::ufid
 {
 	// The recording MBID read from the file of the track with this file_info, or nullptr. Any thread.
-	const char* recording_for(const file_info& info);
+	std::string file_id(const char* path);
+    const char* recording_for(const file_info& info);
 	// Reads the track's UFID now if it may have one not read yet; true when one was found. Any thread.
 	bool learn(const metadb_handle_ptr& track);
 }
