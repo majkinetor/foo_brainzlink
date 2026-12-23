@@ -39,7 +39,7 @@ namespace lbz
 
 		BEGIN_MSG_MAP_EX(lbz_preferences_page_instance)
 			MSG_WM_INITDIALOG(OnInitDialog)
-			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ENABLED, IDC_EDIT_FEEDBACK_TAG, OnChanged)
+			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_ARTIST_FIRST, IDC_EDIT_FEEDBACK_TAG, OnChanged)
 			COMMAND_RANGE_HANDLER_EX(IDC_CHECK_RADIO, IDC_EDIT_TAG_SEPARATORS, OnChanged)
 			COMMAND_HANDLER_EX(IDC_CHECK_RADIO_SPLIT, BN_CLICKED, OnChanged)
 			NOTIFY_HANDLER_EX(IDC_LINK_TOKEN, NM_CLICK, OnLinkClick)
@@ -57,49 +57,33 @@ namespace lbz
 
 		BOOL OnInitDialog(CWindow, LPARAM)
 		{
-			const bool enabled = prefs::check_enabled.get_value();
-
-			m_check_enabled = GetDlgItem(IDC_CHECK_ENABLED);
-			m_check_enabled.SetCheck(enabled);
-
 			m_check_artist_first = GetDlgItem(IDC_CHECK_ARTIST_FIRST);
 			m_check_artist_first.SetCheck(prefs::check_artist_first.get_value());
-			m_check_artist_first.EnableWindow(enabled);
 
 			m_check_library = GetDlgItem(IDC_CHECK_LIBRARY);
 			m_check_library.SetCheck(prefs::check_library.get_value());
-			m_check_library.EnableWindow(enabled);
 
 			m_check_client_details = GetDlgItem(IDC_CHECK_CLIENT_DETAILS);
 			m_check_client_details.SetCheck(prefs::check_client_details.get_value());
-			m_check_client_details.EnableWindow(enabled);
 
 			m_check_skip = GetDlgItem(IDC_CHECK_SKIP);
 			m_check_skip.SetCheck(prefs::check_skip.get_value());
-			m_check_skip.EnableWindow(enabled);
 
 			m_check_radio = GetDlgItem(IDC_CHECK_RADIO);
 			m_check_radio.SetCheck(prefs::check_radio.get_value());
-			m_check_radio.EnableWindow(enabled);
 			m_edit_radio_seconds = GetDlgItem(IDC_EDIT_RADIO_SECONDS);
 			SetDlgItemInt(IDC_EDIT_RADIO_SECONDS, static_cast<UINT>(prefs::int_radio_seconds.get_value()), FALSE);
-			m_edit_radio_seconds.EnableWindow(enabled && prefs::check_radio.get_value());
 			m_edit_radio_tags = GetDlgItem(IDC_EDIT_RADIO_TAGS);
 			pfc::setWindowText(m_edit_radio_tags, prefs::str_radio_tags);
-			m_edit_radio_tags.EnableWindow(enabled && prefs::check_radio.get_value());
 			m_check_radio_split = GetDlgItem(IDC_CHECK_RADIO_SPLIT);
 			m_check_radio_split.SetCheck(prefs::check_radio_split.get_value());
-			m_check_radio_split.EnableWindow(enabled && prefs::check_radio.get_value());
 			m_check_file_tags = GetDlgItem(IDC_CHECK_FILE_TAGS);
 			m_check_file_tags.SetCheck(prefs::check_file_tags.get_value());
-			m_check_file_tags.EnableWindow(enabled);
 			m_edit_file_tags = GetDlgItem(IDC_EDIT_FILE_TAGS);
 			pfc::setWindowText(m_edit_file_tags, prefs::str_file_tags);
 			m_edit_file_tags.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_file_tags));
-			m_edit_file_tags.EnableWindow(enabled && prefs::check_file_tags.get_value());
 			m_edit_tag_separators = GetDlgItem(IDC_EDIT_TAG_SEPARATORS);
 			pfc::setWindowText(m_edit_tag_separators, prefs::str_tag_separators);
-			m_edit_tag_separators.EnableWindow(enabled && prefs::check_file_tags.get_value());
 
 			m_check_feedback_selection = GetDlgItem(IDC_CHECK_FEEDBACK_SELECTION);
 			m_check_feedback_selection.SetCheck(prefs::check_feedback_selection.get_value());
@@ -110,21 +94,19 @@ namespace lbz
 			m_edit_feedback_tag = GetDlgItem(IDC_EDIT_FEEDBACK_TAG);
 			pfc::setWindowText(m_edit_feedback_tag, prefs::str_feedback_tag);
 			m_edit_feedback_tag.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_feedback_tag));
-			m_edit_feedback_tag.EnableWindow(prefs::check_feedback_tag.get_value());
 
 			m_edit_user_token = GetDlgItem(IDC_EDIT_USER_TOKEN);
 			pfc::setWindowText(m_edit_user_token, prefs::str_user_token);
-			m_edit_user_token.EnableWindow(enabled);
 
 			m_edit_api_url = GetDlgItem(IDC_EDIT_API_URL);
 			pfc::setWindowText(m_edit_api_url, prefs::str_api_url);
 			m_edit_api_url.SetCueBannerText(pfc::stringcvt::string_os_from_utf8(prefs::defaults::str_api_url));
-			m_edit_api_url.EnableWindow(enabled);
 
 			m_edit_query = GetDlgItem(IDC_EDIT_QUERY);
 			pfc::setWindowText(m_edit_query, prefs::str_query);
-			m_edit_query.EnableWindow(enabled && prefs::check_skip.get_value());
 
+			update_controls();
+			m_ready = true;
 			m_hooks.AddDialogWithControls(*this);
 			return FALSE;
 		}
@@ -133,7 +115,6 @@ namespace lbz
 		{
 			auto has_changed = [&]()
 			{
-				if (m_check_enabled.IsChecked() != prefs::check_enabled.get_value()) return true;
 				if (m_check_artist_first.IsChecked() != prefs::check_artist_first.get_value()) return true;
 				if (m_check_library.IsChecked() != prefs::check_library.get_value()) return true;
 				if (m_check_client_details.IsChecked() != prefs::check_client_details.get_value()) return true;
@@ -162,7 +143,7 @@ namespace lbz
 
 		void apply() override
 		{
-			prefs::check_enabled = m_check_enabled.IsChecked();
+			const bool had_valid_token = is_valid_token();
 			prefs::check_artist_first = m_check_artist_first.IsChecked();
 			prefs::check_library = m_check_library.IsChecked();
 			prefs::check_client_details = m_check_client_details.IsChecked();
@@ -181,33 +162,28 @@ namespace lbz
 			prefs::str_user_token = pfc::getWindowText(m_edit_user_token);
 			prefs::str_api_url = pfc::getWindowText(m_edit_api_url);
 			prefs::str_query = pfc::getWindowText(m_edit_query);
+			if (had_valid_token != is_valid_token()) notify_submission_changed();
+		}
+
+		void update_controls()
+		{
+			m_edit_query.EnableWindow(m_check_skip.IsChecked());
+			m_edit_radio_seconds.EnableWindow(m_check_radio.IsChecked());
+			m_edit_radio_tags.EnableWindow(m_check_radio.IsChecked());
+			m_check_radio_split.EnableWindow(m_check_radio.IsChecked());
+			m_edit_file_tags.EnableWindow(m_check_file_tags.IsChecked());
+			m_edit_tag_separators.EnableWindow(m_check_file_tags.IsChecked());
+			m_edit_feedback_tag.EnableWindow(m_check_feedback_tag.IsChecked());
 		}
 
 		void on_change()
 		{
-			const bool enabled = m_check_enabled.IsChecked();
-			m_check_artist_first.EnableWindow(enabled);
-			m_check_library.EnableWindow(enabled);
-			m_check_client_details.EnableWindow(enabled);
-			m_check_skip.EnableWindow(enabled);
-			m_edit_user_token.EnableWindow(enabled);
-			m_edit_api_url.EnableWindow(enabled);
-			m_edit_query.EnableWindow(enabled && m_check_skip.IsChecked());
-			m_check_radio.EnableWindow(enabled);
-			m_edit_radio_seconds.EnableWindow(enabled && m_check_radio.IsChecked());
-			m_edit_radio_tags.EnableWindow(enabled && m_check_radio.IsChecked());
-			m_check_radio_split.EnableWindow(enabled && m_check_radio.IsChecked());
-			m_check_file_tags.EnableWindow(enabled);
-			m_edit_file_tags.EnableWindow(enabled && m_check_file_tags.IsChecked());
-			m_edit_tag_separators.EnableWindow(enabled && m_check_file_tags.IsChecked());
-			m_edit_feedback_tag.EnableWindow(m_check_feedback_tag.IsChecked());
-
+			update_controls();
 			m_callback->on_state_changed();
 		}
 
 		void reset() override
 		{
-			m_check_enabled.SetCheck(prefs::defaults::check_enabled);
 			m_check_artist_first.SetCheck(prefs::defaults::check_artist_first);
 			m_check_library.SetCheck(prefs::defaults::check_library);
 			m_check_client_details.SetCheck(prefs::defaults::check_client_details);
@@ -232,11 +208,12 @@ namespace lbz
 
 		void OnChanged(UINT, int, CWindow)
 		{
-			on_change();
+			if (m_ready) on_change();
 		}
 
 	private:
-		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_enabled, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_radio_split, m_check_file_tags;
+		bool m_ready = false; // Setting edit text during initialization also sends change notifications.
+		CCheckBox m_check_feedback_selection, m_check_feedback_sync, m_check_feedback_tag, m_check_library, m_check_client_details, m_check_skip, m_check_artist_first, m_check_radio, m_check_radio_split, m_check_file_tags;
 		CEdit m_edit_radio_seconds, m_edit_radio_tags, m_edit_file_tags, m_edit_tag_separators, m_edit_user_token, m_edit_api_url, m_edit_query, m_edit_feedback_tag;
 		fb2k::CCoreDarkModeHooks m_hooks;
 		preferences_page_callback::ptr m_callback;

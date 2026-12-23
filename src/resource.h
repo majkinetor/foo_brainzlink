@@ -3,7 +3,6 @@
 #endif
 
 #define IDD_PREFERENCES                         1001
-#define IDC_CHECK_ENABLED                       1002
 #define IDC_CHECK_ARTIST_FIRST                  1003
 #define IDC_CHECK_LIBRARY                       1004
 #define IDC_CHECK_SKIP                          1005

@@ -8,7 +8,7 @@ foobar2000 component that links your player to [ListenBrainz](https://listenbrai
 
 ## Features
 
-- **Listen submission** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
+- **[Listen submission](#submission-rules)** in the background, without blocking the UI, including [MBID](https://musicbrainz.org/doc/MusicBrainz_Identifier)s so your listens link to MusicBrainz.
 - **[Internet radio](#internet-radio)**: submits the songs a station announces, when turned on.
 - **Offline cache**: failed listens are stored and resubmitted later. A listen ListenBrainz refuses as malformed is dropped alone, with the server's reason in the console; the rest are kept. A refused user token is reported once, and the cache waits until the token changes.
 - **Love / hate** the playing or selected tracks from the `Playback > ListenBrainz` menu, a toolbar button or the right-click `ListenBrainz` submenu. Repeating it removes it; Shift+click removes.
@@ -34,9 +34,8 @@ To try changes not yet released, take `foo_brainzlink-Release.fb2k-component` fr
 
 `File > Preferences > Tools > BrainzLink > ListenBrainz`
 
-- **User Token**: from your [ListenBrainz settings](https://listenbrainz.org/settings/) (the `Get token` link).
+- **User token**: from your [ListenBrainz settings](https://listenbrainz.org/settings/) (the `Get token` link).
 - **API root URL**: `https://api.listenbrainz.org/1` by default. For Maloja use `https://{hostname}/apis/listenbrainz/1`. Love/hate and sync need a server that implements the ListenBrainz feedback API.
-- **Enable submission**: also toggled from the `Playback` menu once a token is set.
 - Multi-value `ARTIST`, Media Library only, client details and the skip query control what is submitted.
 - **Send as tags the values of**: off by default. Sends every value of the named file tags (`GENRE` by default; separate names with `,` or `;`) as the listen's ListenBrainz tags. **split on** (`,;/` by default) splits a value such as `Rock; Pop` or `Rock/Pop` into separate tags at each of its characters; empty keeps values whole.
 - **Internet radio: submit songs played for at least N seconds**: off by default, 60 seconds. See [Internet radio](#internet-radio).
@@ -136,6 +135,8 @@ The tracks must be of one album. Tracks already tagged with one release offer to
 `Playback > MusicBrainz > Log` shows what the MusicBrainz features did, with times: sign-in and token renewal, each sync (collections found, their sizes, how many items are in the Media Library, how long it took), every request to MusicBrainz with its status and duration, waits when the server is busy, the Media Library index and collection changes. `Copy` copies the selection, or everything when nothing is selected. Sign-in, sync results and errors also go to the console.
 
 ## Submission rules
+
+Set your [user token](#preferences), then choose `Playback > ListenBrainz > Enable submission` to turn scrobbling on or off. You can assign the command in `Preferences > Keyboard Shortcuts` or add it to a toolbar under `Customize... > Main menu`. Love, hate and sync still work when submission is off.
 
 - The track is at least 5 seconds long and has `ARTIST` and `TITLE`
 - You listened to half of it or 4 minutes, whichever comes first
