@@ -64,6 +64,8 @@ string key(const Tags &t, string k)
 	                                            {"MUSICBRAINZ_RELEASEGROUPID", "MUSICBRAINZ RELEASE GROUP ID"},
 	                                            {"MUSICBRAINZ_ARTISTID", "MUSICBRAINZ ARTIST ID"},
 	                                            {"MUSICBRAINZ_ALBUMARTISTID", "MUSICBRAINZ ALBUM ARTIST ID"},
+	                                            {"ARTISTSORT", "ARTISTSORTORDER"},
+	                                            {"ALBUMARTISTSORT", "ALBUMARTISTSORTORDER"},
 	                                            {"ALBUM ARTIST", "ALBUMARTIST"}};
 	auto i = aliases.find(k);
 	return i != aliases.end() && t.count(i->second) && !t.count(k) ? i->second : k;
@@ -159,6 +161,7 @@ struct File
 	Tags old, overrides;
 	set<string> keep;
 	string name, why, hidden;
+	t_filestats stats{};
 	double seconds = 0;
 	int match = -1;
 	bool checked = true;
@@ -244,7 +247,7 @@ struct Patch
 {
 	metadb_handle_ptr h;
 	Tags old, delta;
-	string hidden;
+	t_filestats stats;
 };
 void write(file_info &info, const Tags &delta)
 {
@@ -571,6 +574,10 @@ class Dialog : public CDialogImpl<Dialog>
 		for (auto &[k, v] : g.release->tracks[f.match].tags)
 		{
 			string actual = key(f.old, k);
+			string path = lower(f.name);
+			if (path.size() >= 4 && (path.substr(path.size() - 4) == ".m4a" || path.substr(path.size() - 4) == ".mp3") &&
+			    (k == "ARTISTSORT" || k == "ALBUMARTISTSORT") && !f.old.count(k))
+				actual = k + "ORDER";
 			if (mode == 1 && k.find("MUSICBRAINZ") != 0)
 				continue;
 			if (mode == 2 && f.old.count(actual))
@@ -991,7 +998,7 @@ class Dialog : public CDialogImpl<Dialog>
 					say("Conflicting MusicBrainz IDs or MP3 UFID in " + f.name + ". Review or uncheck it.");
 					return;
 				}
-				plan->emplace(path, Patch{f.h, f.old, d, f.hidden});
+				plan->emplace(path, Patch{f.h, f.old, d, f.stats});
 				items.add_item(f.h);
 				changes += d.size();
 			}
@@ -1004,7 +1011,7 @@ class Dialog : public CDialogImpl<Dialog>
 		                to_string(skipped) + " skipped.";
 		if (MessageBox(wide(prompt).c_str(), L"Update file tags", MB_YESNO | MB_DEFBUTTON2) != IDYES)
 			return;
-		auto writer = file_info_filter::create([plan](trackRef h, t_filestats, file_info &info) {
+		auto writer = file_info_filter::create([plan](trackRef h, t_filestats stats, file_info &info) {
 			auto it = plan->find(h->get_path());
 			if (it == plan->end())
 				return false;
@@ -1014,9 +1021,14 @@ class Dialog : public CDialogImpl<Dialog>
 				log_line("Tagger skipped stale file: " + string(h->get_path()));
 				return false;
 			}
-			string path = h->get_path();
-			if (path.size() >= 4 && lower(path.substr(path.size() - 4)) == ".mp3" && ufid::file_id(path.c_str()) != p.hidden)
+			// The updater already holds the file exclusively. A second open here
+			// cannot distinguish a sharing violation from a missing UFID.
+			string path = lower(h->get_path());
+			if (path.size() >= 4 && path.substr(path.size() - 4) == ".mp3" && stats != p.stats)
+			{
+				log_line("Tagger skipped changed MP3: " + path);
 				return false;
+			}
 			write(info, p.delta);
 			return true;
 		});
@@ -1038,12 +1050,19 @@ class Dialog : public CDialogImpl<Dialog>
 					auto now = snapshot(f.h->get_info_ref()->info());
 					bool ok = true;
 					for (auto &[k, v] : it->second.delta)
-						if ((now.count(k) ? now.at(k) : Values{}) != v)
+					{
+						auto actual = key(now, k);
+						if ((now.count(actual) ? now.at(actual) : Values{}) != v)
+						{
+							log_line("Tagger verification failed: " + f.name + " / " + k);
 							ok = false;
+						}
+					}
 					if (ok)
 					{
 						++count;
 						f.old = move(now);
+						f.stats = f.h->get_filestats();
 						f.reset();
 						f.why = "Saved";
 						f.checked = false;
@@ -1311,6 +1330,7 @@ void tag_files(metadb_handle_list_cref items)
 		File f;
 		f.h = h;
 		f.old = snapshot(info);
+		f.stats = h->get_filestats();
 		f.seconds = info.get_length();
 		auto slash = path.find_last_of("/\\");
 		f.name = path.substr(slash + 1);
