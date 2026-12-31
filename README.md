@@ -115,7 +115,7 @@ Show the collections of a track in a playlist column or the status bar with `%mb
 
 <img width="700" alt="MusicBrainz collections panel" src="screenshots/collections.png">
 
-Add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Columns UI: `Panels`). It lists your collections with how many of their items are in the Media Library, and the items of the selected one.
+Open it in a window of its own with `Playback > MusicBrainz > Collections`, or add `MusicBrainz collections` to the layout (Default UI: `Utility` elements; Columns UI: `Panels`). In Default UI it uses the colors and list font of `Preferences > Display > Default User Interface > Colors and fonts`. It lists your collections with how many of their items are in the Media Library, and the items of the selected one.
 
 - **Filter**: `All`, `Available locally` or `Missing`. The `Local` column marks missing items.
 - **Search**: shows the collections whose name or items match all the words typed, and in the selected one the matching items (all of them when its name matches). Case is ignored.

@@ -176,13 +176,13 @@ namespace lbz::mb
 	class mb_main_commands : public mainmenu_commands
 	{
 	public:
-		enum { cmd_sync, cmd_sync_new, cmd_seed, cmd_log, cmd_count };
+		enum { cmd_collections, cmd_sync, cmd_sync_new, cmd_seed, cmd_log, cmd_count };
 
 		t_uint32 get_command_count() override { return cmd_count; }
 
 		GUID get_command(t_uint32 index) override
 		{
-			static const GUID ids[] = { guids::main_sync, guids::main_sync_new, guids::main_seed, guids::main_log };
+			static const GUID ids[] = { guids::main_collections, guids::main_sync, guids::main_sync_new, guids::main_seed, guids::main_log };
 			if (index >= cmd_count) uBugCheck();
 			return ids[index];
 		}
@@ -191,13 +191,14 @@ namespace lbz::mb
 
 		void get_name(t_uint32 index, pfc::string_base& out) override
 		{
-			static const char* names[] = { "Sync collections", "Sync new collections", "Add release to MusicBrainz from playlist...", "Log" };
+			static const char* names[] = { "Collections", "Sync collections", "Sync new collections", "Add release to MusicBrainz from playlist...", "Log" };
 			out = names[index];
 		}
 
 		bool get_description(t_uint32 index, pfc::string_base& out) override
 		{
-			if (index == cmd_sync) out = "Download your MusicBrainz recording and release collections.";
+			if (index == cmd_collections) out = "Open the MusicBrainz collections panel in a window of its own.";
+			else if (index == cmd_sync) out = "Download your MusicBrainz recording and release collections.";
 			else if (index == cmd_sync_new) out = "Download only the collections not synced yet; the synced ones keep their items.";
 			else if (index == cmd_seed) out = "Open the MusicBrainz release editor pre-filled from the tracks of the active playlist.";
 			else out = "Show what BrainzLink's MusicBrainz features did: sign-in, sync, requests and collection changes.";
@@ -214,7 +215,8 @@ namespace lbz::mb
 
 		void execute(t_uint32 index, service_ptr_t<service_base>) override
 		{
-			if (index == cmd_sync) sync(true);
+			if (index == cmd_collections) show_collections_window();
+			else if (index == cmd_sync) sync(true);
 			else if (index == cmd_sync_new) sync(true, true);
 			else if (index == cmd_seed) seed_release(active_playlist());
 			else show_log();

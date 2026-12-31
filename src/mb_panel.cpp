@@ -2,6 +2,7 @@
 #include "musicbrainz.h"
 #include "mb_list.h"
 #include "foobar2000/SDK/coreDarkMode.h"
+#include <foobar2000/helpers/window_placement_helper.h>
 #include "../columns_ui-sdk/ui_extension.h" // submodule: v7+ has the 64-bit interface GUIDs
 #include <algorithm>
 #include <memory>
@@ -743,6 +744,68 @@ namespace lbz::mb
 
 		static service_factory_single_t<ui_element_impl<dui_panel>> g_dui_panel;
 
+		// ---- Own window (Playback > MusicBrainz > Collections) ----
+
+		cfg_window_placement window_placement({ 0x8c2d5e71, 0x4a93, 0x4f1b, { 0xa6, 0x0e, 0x37, 0xd9, 0x52, 0xb8, 0x1c, 0x64 } });
+
+		// In its own window the panel takes the Default UI colors from foobar2000's UI settings.
+		class window_panel : public panel
+		{
+		protected:
+			bool ui_color(int index, COLORREF& out) override
+			{
+				const GUID what = ui_color_from_sys_color_index(index);
+				t_ui_color c = 0;
+				if (what == pfc::guid_null || !ui_config_manager::get()->query_color(what, c)) return false;
+				out = c;
+				return true;
+			}
+		};
+
+		class panel_window : public CWindowImpl<panel_window, CWindow, CFrameWinTraits>
+		{
+		public:
+			DECLARE_WND_CLASS_EX(L"BrainzLinkCollections", CS_HREDRAW | CS_VREDRAW, COLOR_WINDOW)
+
+			BEGIN_MSG_MAP_EX(panel_window)
+				MSG_WM_CREATE(OnCreate)
+				MSG_WM_SIZE(OnSize)
+				MSG_WM_SETFOCUS(OnSetFocus)
+				MSG_WM_DESTROY(OnDestroy)
+			END_MSG_MAP()
+
+			static panel_window* g_instance;
+
+		private:
+			int OnCreate(LPCREATESTRUCT)
+			{
+				m_hooks.AddDialog(*this);
+				if (!m_panel.Create(m_hWnd)) return -1;
+				m_panel.ShowWindow(SW_SHOWNORMAL);
+				return 0;
+			}
+
+			void OnSize(UINT, CSize size)
+			{
+				if (m_panel.m_hWnd) m_panel.MoveWindow(0, 0, size.cx, size.cy);
+			}
+
+			void OnSetFocus(CWindow) { if (m_panel.m_hWnd) m_panel.SetFocus(); }
+
+			void OnDestroy() { window_placement.read_from_window(m_hWnd); }
+
+			void OnFinalMessage(HWND) override
+			{
+				g_instance = nullptr;
+				delete this;
+			}
+
+			window_panel m_panel;
+			fb2k::CCoreDarkModeHooks m_hooks;
+		};
+
+		panel_window* panel_window::g_instance = nullptr;
+
 		// ---- Columns UI ----
 
 		class cui_panel : public uie::window
@@ -809,5 +872,26 @@ namespace lbz::mb
 				}
 				log_line("Columns UI panel " + std::string(found ? "registered" : "not registered") + " (" + std::to_string(count) + " Columns UI window(s) under the same interface)");
 			}, init_stages::after_ui_init);
+	}
+
+	void show_collections_window()
+	{
+		if (auto w = panel_window::g_instance)
+		{
+			if (w->IsIconic()) w->ShowWindow(SW_RESTORE);
+			w->SetForegroundWindow();
+			return;
+		}
+		auto w = new panel_window();
+		CRect r(0, 0, 900, 500);
+		if (!w->Create(core_api::get_main_window(), r, L"MusicBrainz collections", WS_OVERLAPPEDWINDOW | WS_CLIPCHILDREN))
+		{
+			delete w;
+			return;
+		}
+		panel_window::g_instance = w;
+		w->CenterWindow(core_api::get_main_window());
+		window_placement.apply_to_window(*w, true);
+		w->ShowWindow(SW_SHOWNORMAL);
 	}
 }
