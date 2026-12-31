@@ -122,6 +122,24 @@ namespace lbz::mb
 			fb2k::CCoreDarkModeHooks m_hooks;
 		};
 
+		// The panel's rows, built off the main thread.
+		struct item_info
+		{
+			std::wstring title, artist, key;
+			bool local = false;
+		};
+		struct coll_info
+		{
+			std::wstring name, owner, key;
+			size_t local = 0;
+			std::vector<item_info> items;
+		};
+		struct loaded
+		{
+			std::vector<collection> list;
+			std::vector<coll_info> info;
+		};
+
 		class panel : public CDialogImpl<panel>
 		{
 		public:
@@ -724,22 +742,6 @@ namespace lbz::mb
 			};
 
 			// What the lists show of each collection and item, and the lowercase text the search looks in.
-			struct item_info
-			{
-				std::wstring title, artist, key;
-				bool local = false;
-			};
-			struct coll_info
-			{
-				std::wstring name, owner, key;
-				size_t local = 0;
-				std::vector<item_info> items;
-			};
-			struct loaded
-			{
-				std::vector<collection> list;
-				std::vector<coll_info> info;
-			};
 
 
 			CComboBox m_filter;
