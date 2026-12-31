@@ -102,31 +102,7 @@ namespace lbz::mb
 				COMMAND_ID_HANDLER_EX(IDCANCEL, OnClose)
 			END_MSG_MAP()
 
-		protected:
-			// The host's colors and list font (Default UI); false / nullptr keep the system ones.
-			virtual bool ui_color(int, COLORREF&) { return false; }
-			virtual HFONT ui_list_font() { return nullptr; }
-
-			// Applies the host's list font and repaints the lists in its colors.
-			void apply_ui()
-			{
-				if (!m_hWnd) return;
-				HFONT f = ui_list_font();
-				for (CListViewCtrl* lv : { &m_collections, &m_items })
-				{
-					if (f) lv->SetFont(f);
-					lv->Invalidate();
-				}
-			}
-
 		private:
-			LRESULT OnListColor(UINT, WPARAM index, LPARAM out)
-			{
-				COLORREF c;
-				if (ui_color((int)index, c)) *reinterpret_cast<COLORREF*>(out) = c;
-				return 0;
-			}
-
 			BOOL OnInitDialog(CWindow, LPARAM)
 			{
 				// The lists are replaced first, by the same control with the host's colors.
@@ -173,7 +149,31 @@ namespace lbz::mb
 				NOTIFY_HANDLER_EX(IDC_MB_LIST_ITEMS, LVN_GETDISPINFOW, OnItemDispInfo)
 			END_MSG_MAP()
 
+		protected:
+			// The host's colors and list font (Default UI); false / nullptr keep the system ones.
+			virtual bool ui_color(int, COLORREF&) { return false; }
+			virtual HFONT ui_list_font() { return nullptr; }
+
+			// Applies the host's list font and repaints the lists in its colors.
+			void apply_ui()
+			{
+				if (!m_hWnd) return;
+				HFONT f = ui_list_font();
+				for (CListViewCtrl* lv : { &m_collections, &m_items })
+				{
+					if (f) lv->SetFont(f);
+					lv->Invalidate();
+				}
+			}
+
 		private:
+			LRESULT OnListColor(UINT, WPARAM index, LPARAM out)
+			{
+				COLORREF c;
+				if (ui_color((int)index, c)) *reinterpret_cast<COLORREF*>(out) = c;
+				return 0;
+			}
+
 			BOOL OnInitDialog(CWindow, LPARAM)
 			{
 				m_filter = GetDlgItem(IDC_MB_FILTER);
