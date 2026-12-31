@@ -6,6 +6,7 @@
 #include "../columns_ui-sdk/ui_extension.h" // submodule: v7+ has the 64-bit interface GUIDs
 #include <algorithm>
 #include <memory>
+#include <thread>
 #include <vector>
 
 // The MusicBrainz collections panel: one dialog, hosted by a Default UI element and a Columns UI panel.
@@ -131,6 +132,7 @@ namespace lbz::mb
 				MSG_WM_DESTROY(OnDestroy)
 				MSG_WM_SIZE(OnSize)
 				MSG_WM_TIMER(OnTimer)
+				MSG_WM_SHOWWINDOW(OnShowWindow)
 				MSG_WM_CONTEXTMENU(OnContextMenu)
 				MESSAGE_HANDLER_EX(WM_MB_CHANGED, OnChanged)
 				MESSAGE_HANDLER_EX(WM_MB_SHOW_SORT, OnShowSort)
@@ -210,16 +212,20 @@ namespace lbz::mb
 				m_row = r.Height();
 				apply_ui();
 				register_view(m_hWnd);
-				reload();
+				// Not now: foobar2000 is still building its UI and would wait for the panel to load.
+				m_stale = true;
+				SetTimer(1, 250);
 				return FALSE;
 			}
 
 			void OnDestroy()
 			{
+				*m_alive = false;
 				unregister_view(m_hWnd);
 				KillTimer(1);
 				KillTimer(2);
 				KillTimer(3);
+				KillTimer(4);
 			}
 
 			int dlu(int x)
@@ -266,6 +272,12 @@ namespace lbz::mb
 				}
 			}
 
+			void OnShowWindow(BOOL show, UINT)
+			{
+				SetMsgHandled(FALSE);
+				if (show && m_stale) SetTimer(1, 50);
+			}
+
 			LRESULT OnChanged(UINT, WPARAM, LPARAM)
 			{
 				SetTimer(1, 250);
@@ -282,9 +294,23 @@ namespace lbz::mb
 					pfc::setWindowText(GetDlgItem(IDC_MB_PANEL_STATUS), p.empty() ? "Syncing..." : ("Syncing " + p).c_str());
 					return;
 				}
+				if (id == 4)
+				{
+					if (IsWindowVisible()) { KillTimer(4); SetTimer(1, 0); }
+					return;
+				}
 				if (id != 1 && id != 2) return;
 				KillTimer(id);
-				if (id == 1) reload();
+				if (id == 1)
+				{
+					// A hidden panel (a background tab, foobar2000 still starting) loads once shown.
+					m_stale = true;
+					// Showing a parent (the main window, a tab) tells the panel nothing: look every second.
+					if (!IsWindowVisible()) { SetTimer(4, 1000); return; }
+					KillTimer(4);
+					m_stale = false;
+					reload();
+				}
 				else
 				{
 					m_words.clear();
@@ -308,29 +334,53 @@ namespace lbz::mb
 				return nullptr;
 			}
 
+			// Builds the rows on a worker thread (big collections take a while) and shows them when done;
+			// a newer reload, or the panel closing, drops the result.
 			void reload()
 			{
-				m_list = collections();
-				m_info.clear();
-				m_items_info = nullptr;
-				for (const auto& c : m_list)
-				{
-					coll_info info;
-					info.name = os(c.name);
-					info.owner = os(c.owner.empty() ? user_name() : c.owner);
-					info.key = lower(info.name);
-					for (const auto& i : c.items)
+				is_local("recording", ""); // starts a due Media Library index rebuild (main thread only)
+				auto data = std::make_shared<loaded>();
+				data->list = collections();
+				const std::string me = user_name();
+				const unsigned gen = ++m_gen;
+				auto alive = m_alive;
+				std::thread([this, data, me, gen, alive]()
 					{
-						item_info ii;
-						ii.local = is_local(c.type, i.mbid, i.group);
-						ii.title = os(i.title.empty() ? i.mbid : i.title);
-						ii.artist = os(i.artist);
-						ii.key = lower(ii.title + L"\n" + ii.artist);
-						info.local += ii.local;
-						info.items.push_back(std::move(ii));
-					}
-					m_info.push_back(std::move(info));
-				}
+						const DWORD t0 = GetTickCount();
+						for (const auto& c : data->list)
+						{
+							coll_info info;
+							info.name = os(c.name);
+							info.owner = os(c.owner.empty() ? me : c.owner);
+							info.key = lower(info.name);
+							info.items.reserve(c.items.size());
+							for (const auto& i : c.items)
+							{
+								item_info ii;
+								ii.local = is_local(c.type, i.mbid, i.group);
+								ii.title = os(i.title.empty() ? i.mbid : i.title);
+								ii.artist = os(i.artist);
+								ii.key = lower(ii.title + L"\n" + ii.artist);
+								info.local += ii.local;
+								info.items.push_back(std::move(ii));
+							}
+							data->info.push_back(std::move(info));
+						}
+						const DWORD ms = GetTickCount() - t0;
+						if (ms >= 200) log_line("Collections panel: rows built in " + std::to_string(ms) + " ms, in the background");
+						fb2k::inMainThread([this, data, gen, alive]()
+							{
+								if (*alive && gen == m_gen) show_loaded(std::move(*data));
+							});
+					}).detach();
+			}
+
+			void show_loaded(loaded&& data)
+			{
+				const DWORD t0 = GetTickCount();
+				m_list = std::move(data.list);
+				m_info = std::move(data.info);
+				m_items_info = nullptr;
 				m_items_of.clear(); // the item indexes changed: keep no selection
 				fill_collections();
 
@@ -342,6 +392,8 @@ namespace lbz::mb
 				pfc::setWindowText(GetDlgItem(IDC_MB_PANEL_STATUS), status.c_str());
 				GetDlgItem(IDC_MB_PANEL_SYNC).EnableWindow(signed_in() && !is_syncing());
 				fill_items();
+				const DWORD ms = GetTickCount() - t0;
+				if (ms >= 200) log_line("Collections panel: lists filled in " + std::to_string(ms) + " ms");
 			}
 
 			bool matches(const std::wstring& key) const
@@ -683,6 +735,12 @@ namespace lbz::mb
 				size_t local = 0;
 				std::vector<item_info> items;
 			};
+			struct loaded
+			{
+				std::vector<collection> list;
+				std::vector<coll_info> info;
+			};
+
 
 			CComboBox m_filter;
 			CEdit m_search;
@@ -695,7 +753,9 @@ namespace lbz::mb
 			std::vector<std::wstring> m_words;    // the search, lowercase
 			sort_t m_coll_sort, m_item_sort;
 			std::string m_selected, m_items_of;
-			bool m_filling = false, m_native_items = true;
+			bool m_filling = false, m_native_items = true, m_stale = false;
+			unsigned m_gen = 0;                   // reloads started
+			std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);
 			int m_row = 20;
 			fb2k::CCoreDarkModeHooks m_hooks;
 		};
@@ -879,7 +939,7 @@ namespace lbz::mb
 		if (auto w = panel_window::g_instance)
 		{
 			if (w->IsIconic()) w->ShowWindow(SW_RESTORE);
-			w->SetForegroundWindow();
+			::SetForegroundWindow(*w);
 			return;
 		}
 		auto w = new panel_window();

@@ -654,15 +654,31 @@ namespace lbz::mb
 
 		// ---- Media Library index ----------------------------------------------
 
+		// Which tracks of the Media Library carry which MBIDs. Built on a worker thread from a list of the
+		// library taken on the main thread, then swapped in whole: readers on any thread hold a snapshot.
 		struct local_index
 		{
 			std::unordered_map<std::string, metadb_handle_list> recordings, releases, groups;
-			bool dirty = true;
+		};
+
+		struct local_state
+		{
+			std::mutex mutex;
+			std::shared_ptr<const local_index> index = std::make_shared<local_index>();
+			bool dirty = true;    // main thread
+			bool building = false; // main thread
 		} local;
 
+		std::shared_ptr<const local_index> local_snapshot()
+		{
+			std::lock_guard<std::mutex> g(local.mutex);
+			return local.index;
+		}
+
+		// Starts a rebuild when the index is out of date. Main thread; returns at once.
 		void ensure_local()
 		{
-			if (!local.dirty) return;
+			if (!core_api::is_main_thread() || !local.dirty || local.building) return;
 			// Before the Media Library has loaded it lists only part of itself (or nothing), and loading
 			// does not report the items as added: build nothing until on_library_initialized marks the
 			// index dirty again. Every panel row asks, so say so only once.
@@ -672,26 +688,38 @@ namespace lbz::mb
 				if (!said) { said = true; log_line("Media Library still loading: the index waits for it"); }
 				return;
 			}
-			const auto t0 = gate::clock::now();
-			local.recordings.clear();
-			local.releases.clear();
-			local.groups.clear();
-			metadb_handle_list all;
-			library_manager::get()->get_all_items(all);
-			for (size_t i = 0; i < all.get_count(); ++i)
-			{
-				metadb_info_container::ptr info;
-				if (!all[i]->get_info_ref(info)) continue;
-				// Taggers that title-case every field write MBIDs as "3d399feb-...-B441-..."; MusicBrainz sends lowercase.
-				const auto lower = [](const char* r) { std::string s(r); for (auto& c : s) c = (char)tolower((unsigned char)c); return s; };
-				if (const char* r = recording_mbid(info->info())) local.recordings[lower(r)].add_item(all[i]);
-				if (const char* r = release_mbid(info->info())) local.releases[lower(r)].add_item(all[i]);
-				const char* g = info->info().meta_get("MUSICBRAINZ_RELEASEGROUPID", 0);
-				if (!is_uuid(g)) g = info->info().meta_get("MUSICBRAINZ RELEASE GROUP ID", 0);
-				if (is_uuid(g)) local.groups[lower(g)].add_item(all[i]);
-			}
 			local.dirty = false;
-			log_line(std::string("Media Library index: ") + std::to_string(all.get_count()) + " track(s), " + std::to_string(local.recordings.size()) + " recording MBID(s), " + std::to_string(local.releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms)");
+			local.building = true;
+			auto all = std::make_shared<metadb_handle_list>();
+			library_manager::get()->get_all_items(*all);
+			std::thread([all]()
+				{
+					const auto t0 = gate::clock::now();
+					auto index = std::make_shared<local_index>();
+					// Taggers that title-case every field write MBIDs as "3d399feb-...-B441-..."; MusicBrainz sends lowercase.
+					const auto lower = [](const char* r) { std::string s(r); for (auto& c : s) c = (char)tolower((unsigned char)c); return s; };
+					for (size_t i = 0; i < all->get_count(); ++i)
+					{
+						metadb_info_container::ptr info;
+						if (!(*all)[i]->get_info_ref(info)) continue;
+						if (const char* r = recording_mbid(info->info())) index->recordings[lower(r)].add_item((*all)[i]);
+						if (const char* r = release_mbid(info->info())) index->releases[lower(r)].add_item((*all)[i]);
+						const char* g = info->info().meta_get("MUSICBRAINZ_RELEASEGROUPID", 0);
+						if (!is_uuid(g)) g = info->info().meta_get("MUSICBRAINZ RELEASE GROUP ID", 0);
+						if (is_uuid(g)) index->groups[lower(g)].add_item((*all)[i]);
+					}
+					log_line(std::string("Media Library index: ") + std::to_string(all->get_count()) + " track(s), " + std::to_string(index->recordings.size()) + " recording MBID(s), " + std::to_string(index->releases.size()) + " release MBID(s) (" + std::to_string(ms_since(t0)) + " ms, in the background)");
+					fb2k::inMainThread([index]()
+						{
+							{
+								std::lock_guard<std::mutex> g(local.mutex);
+								local.index = index;
+							}
+							local.building = false;
+							notify_views();
+							ensure_local(); // changed again while building
+						});
+				}).detach();
 		}
 
 		class library_watch : public library_callback_v2
@@ -1285,21 +1313,23 @@ namespace lbz::mb
 		return is_uuid(mbid) ? mbid : nullptr;
 	}
 
-	static const metadb_handle_list* find_local(const std::string& type, const std::string& mbid, const std::string& group)
+	// Any thread: what the last built index holds (a main thread call also starts a due rebuild).
+	static const metadb_handle_list* find_local(const local_index& index, const std::string& type, const std::string& mbid, const std::string& group)
 	{
-		ensure_local();
-		auto& map = type == "release" ? local.releases : local.recordings;
+		auto& map = type == "release" ? index.releases : index.recordings;
 		auto it = map.find(mbid);
 		if (it != map.end()) return &it->second;
 		// The Media Library may hold another edition (release) of the album: that counts as the album.
 		if (type == "release" && !group.empty())
-			if (auto g = local.groups.find(group); g != local.groups.end()) return &g->second;
+			if (auto g = index.groups.find(group); g != index.groups.end()) return &g->second;
 		return nullptr;
 	}
 
 	metadb_handle_list local_tracks(const std::string& type, const std::string& mbid, const std::string& group)
 	{
-		const metadb_handle_list* found = find_local(type, mbid, group);
+		ensure_local();
+		const auto index = local_snapshot();
+		const metadb_handle_list* found = find_local(*index, type, mbid, group);
 		if (!found) return {};
 		metadb_handle_list out = *found;
 		if (out.get_count() > 1) out.sort_by_format("$num(%discnumber%,3)$num(%tracknumber%,4)%path%", nullptr);
@@ -1308,7 +1338,8 @@ namespace lbz::mb
 
 	bool is_local(const std::string& type, const std::string& mbid, const std::string& group)
 	{
-		return find_local(type, mbid, group) != nullptr;
+		ensure_local();
+		return find_local(*local_snapshot(), type, mbid, group) != nullptr;
 	}
 
 	void fill_playlist(const collection& c, bool play, const std::string& start_mbid)
