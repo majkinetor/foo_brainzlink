@@ -155,7 +155,7 @@ namespace lbz::mb
 				MESSAGE_HANDLER_EX(WM_MB_CHANGED, OnChanged)
 				MESSAGE_HANDLER_EX(WM_MB_SHOW_SORT, OnShowSort)
 				MESSAGE_HANDLER_EX(WM_MB_LIST_COLOR, OnListColor)
-				COMMAND_HANDLER_EX(IDC_MB_FILTER, CBN_SELCHANGE, OnFilter)
+				COMMAND_HANDLER_EX(IDC_MB_FILTER, BN_CLICKED, OnFilter)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_PLAY, BN_CLICKED, OnPlay)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_SYNC, BN_CLICKED, OnSync)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_NEW, BN_CLICKED, OnNew)
@@ -198,9 +198,8 @@ namespace lbz::mb
 			BOOL OnInitDialog(CWindow, LPARAM)
 			{
 				m_filter = GetDlgItem(IDC_MB_FILTER);
-				for (const wchar_t* s : { L"All", L"Available locally", L"Missing" }) m_filter.AddString(s);
 				int f = (int)prefs::panel_filter.get_value();
-				m_filter.SetCurSel(f >= filter_all && f <= filter_missing ? f : filter_all);
+				set_filter(f >= filter_all && f <= filter_missing ? f : filter_all);
 
 				// The dark mode hooks replace each list view with a control of their own (same ID),
 				// so the lists are looked up only after them.
@@ -258,10 +257,8 @@ namespace lbz::mb
 				const int gap = dlu(2), w = size.cx, h = size.cy;
 				const int bw = dlu(36);
 				int x = gap;
-				CRect fr;
-				m_filter.GetWindowRect(&fr);
-				m_filter.MoveWindow(x, gap, dlu(80), fr.Height());
-				x += dlu(80) + gap;
+				m_filter.MoveWindow(x, gap, dlu(72), m_row);
+				x += dlu(72) + gap;
 				for (int id : { IDC_MB_PANEL_PLAY, IDC_MB_PANEL_SYNC, IDC_MB_PANEL_NEW, IDC_MB_PANEL_FOLLOW })
 				{
 					GetDlgItem(id).MoveWindow(x, gap, bw, m_row);
@@ -274,7 +271,7 @@ namespace lbz::mb
 				x += sw + gap;
 				GetDlgItem(IDC_MB_PANEL_STATUS).MoveWindow(x + gap, gap + (m_row - dlu(8)) / 2, (std::max)(0, w - x - 2 * gap), dlu(8) + 2);
 
-				const int top = gap * 2 + (std::max)(m_row, (int)fr.Height());
+				const int top = gap * 2 + m_row;
 				const int lh = (std::max)(0, h - top - gap);
 				if (w >= 480)
 				{
@@ -490,7 +487,7 @@ namespace lbz::mb
 				if (c)
 				{
 					info = &m_info[c - m_list.data()];
-					const int f = m_filter.GetCurSel();
+					const int f = m_filter_kind;
 					// Searching for the collection's name lists all of it.
 					const bool all = m_words.empty() || matches(info->key);
 					for (size_t i = 0; i < info->items.size(); ++i)
@@ -528,9 +525,27 @@ namespace lbz::mb
 
 			// ---- actions ----
 
+			static const wchar_t* filter_name(int f) { return f == filter_local ? L"Available locally" : f == filter_missing ? L"Missing" : L"All"; }
+
+			void set_filter(int f)
+			{
+				m_filter_kind = f;
+				m_filter.SetWindowText((std::wstring(filter_name(f)) + L" \u25BE").c_str());
+			}
+
+			// A button like the others, with the choices in a menu under it.
 			void OnFilter(UINT, int, CWindow)
 			{
-				prefs::panel_filter = m_filter.GetCurSel();
+				CMenu menu;
+				menu.CreatePopupMenu();
+				for (int f : { filter_all, filter_local, filter_missing })
+					menu.AppendMenu(MF_STRING | (f == m_filter_kind ? MF_CHECKED : 0), f + 1, filter_name(f));
+				CRect r;
+				m_filter.GetWindowRect(&r);
+				const int cmd = menu.TrackPopupMenu(TPM_RETURNCMD | TPM_NONOTIFY | TPM_LEFTALIGN | TPM_TOPALIGN, r.left, r.bottom, m_hWnd);
+				if (cmd <= 0 || cmd - 1 == m_filter_kind) return;
+				set_filter(cmd - 1);
+				prefs::panel_filter = m_filter_kind;
 				fill_items();
 			}
 
@@ -744,7 +759,8 @@ namespace lbz::mb
 			// What the lists show of each collection and item, and the lowercase text the search looks in.
 
 
-			CComboBox m_filter;
+			CButton m_filter;
+			int m_filter_kind = filter_all;
 			CEdit m_search;
 			CListViewCtrl m_collections, m_items;
 			std::vector<collection> m_list;
