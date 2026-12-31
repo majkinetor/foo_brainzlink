@@ -1,5 +1,6 @@
 #include "stdafx.h"
 #include "musicbrainz.h"
+#include "mb_list.h"
 #include "foobar2000/SDK/coreDarkMode.h"
 #include "../columns_ui-sdk/ui_extension.h" // submodule: v7+ has the 64-bit interface GUIDs
 #include <algorithm>
@@ -101,9 +102,35 @@ namespace lbz::mb
 				COMMAND_ID_HANDLER_EX(IDCANCEL, OnClose)
 			END_MSG_MAP()
 
+		protected:
+			// The host's colors and list font (Default UI); false / nullptr keep the system ones.
+			virtual bool ui_color(int, COLORREF&) { return false; }
+			virtual HFONT ui_list_font() { return nullptr; }
+
+			// Applies the host's list font and repaints the lists in its colors.
+			void apply_ui()
+			{
+				if (!m_hWnd) return;
+				HFONT f = ui_list_font();
+				for (CListViewCtrl* lv : { &m_collections, &m_items })
+				{
+					if (f) lv->SetFont(f);
+					lv->Invalidate();
+				}
+			}
+
 		private:
+			LRESULT OnListColor(UINT, WPARAM index, LPARAM out)
+			{
+				COLORREF c;
+				if (ui_color((int)index, c)) *reinterpret_cast<COLORREF*>(out) = c;
+				return 0;
+			}
+
 			BOOL OnInitDialog(CWindow, LPARAM)
 			{
+				// The lists are replaced first, by the same control with the host's colors.
+				for (int id : { IDC_MB_LIST_COLLECTIONS, IDC_MB_LIST_ITEMS }) replace_list_view(GetDlgItem(id));
 				m_hooks.AddDialogWithControls(*this);
 				return TRUE;
 			}
@@ -130,6 +157,7 @@ namespace lbz::mb
 				MSG_WM_CONTEXTMENU(OnContextMenu)
 				MESSAGE_HANDLER_EX(WM_MB_CHANGED, OnChanged)
 				MESSAGE_HANDLER_EX(WM_MB_SHOW_SORT, OnShowSort)
+				MESSAGE_HANDLER_EX(WM_MB_LIST_COLOR, OnListColor)
 				COMMAND_HANDLER_EX(IDC_MB_FILTER, CBN_SELCHANGE, OnFilter)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_PLAY, BN_CLICKED, OnPlay)
 				COMMAND_HANDLER_EX(IDC_MB_PANEL_SYNC, BN_CLICKED, OnSync)
@@ -179,6 +207,7 @@ namespace lbz::mb
 				CRect r;
 				GetDlgItem(IDC_MB_PANEL_PLAY).GetWindowRect(&r);
 				m_row = r.Height();
+				apply_ui();
 				register_view(m_hWnd);
 				reload();
 				return FALSE;
@@ -689,6 +718,24 @@ namespace lbz::mb
 			static void g_get_name(pfc::string_base& out) { out = panel_name; }
 			static ui_element_config::ptr g_get_default_configuration() { return ui_element_config::g_create_empty(g_get_guid()); }
 			static const char* g_get_description() { return panel_description; }
+
+			void notify(const GUID& what, t_size, const void*, t_size) override
+			{
+				if (what == ui_element_notify_colors_changed || what == ui_element_notify_font_changed) apply_ui();
+			}
+
+		protected:
+			bool ui_color(int index, COLORREF& out) override
+			{
+				// Only the colors Default UI has; the rest stay the list's own (dark or light).
+				const GUID what = ui_color_from_sys_color_index(index);
+				t_ui_color c = 0;
+				if (what == pfc::guid_null || !m_callback->query_color(what, c)) return false;
+				out = c;
+				return true;
+			}
+
+			HFONT ui_list_font() override { return m_callback->query_font_ex(ui_font_lists); }
 
 		private:
 			ui_element_instance_callback::ptr m_callback;
